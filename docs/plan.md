@@ -9,9 +9,8 @@ approve.
 
 ## What it is not
 
-Subproof checks subtitles. [Noga](https://github.com/bomanium/noga) checks a delivery's picture and sound (black,
-loudness, dropped frames and so on) and doesn't look at subtitles. They are separate tools, and neither needs the other.
-Noga could one day report subtitle problems through `Subproof.Core`, but nothing is planned.
+A check of the video itself. The video shows the subtitles in place and gives the cuts; its picture and sound (black,
+loudness, dropped frames and so on) aren't checked.
 
 ## Steps
 

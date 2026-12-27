@@ -1,7 +1,7 @@
 # Subproof
 
 A subtitle checker for the browser that knows where the cuts are. Repo: `github.com/bisforboman/subproof`, public, MIT.
-It checks subtitles only; a video's picture and sound are Noga's (`github.com/bomanium/noga`), a separate tool.
+It checks subtitles only, not a video's picture and sound.
 What it is to be, in which order, and the limits: docs/plan.md. The work: docs/backlog.md. Decisions: docs/decisions/.
 
 ## Rules

@@ -5,8 +5,7 @@ it; see what is too fast, too long, overlapping or hanging over a cut; fix it be
 corrected file. Nothing is uploaded.
 
 It checks the subtitles only: their timing and layout, against the text and the cuts. The video is there to show them
-in place and to find the cuts; its picture and sound aren't checked. For those there is
-[Noga](https://github.com/bomanium/noga), a separate tool.
+in place and to find the cuts; its picture and sound aren't checked.
 
 **Status: just started.** There is no page to use yet. `src/Subproof.Core` reads SubRip (.srt) files; the checks come
 next. [The plan](docs/plan.md), [the backlog](docs/backlog.md), and a working
