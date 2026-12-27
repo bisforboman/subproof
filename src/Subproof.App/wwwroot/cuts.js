@@ -3,8 +3,8 @@
 
 const FINDER = 'https://bisforboman.github.io/shotdetector-web/worker.js';
 
-/** Finds the cuts in `file`: { done, cancel }, done resolving to { cuts, rate } (seconds, frames a second). */
-export function findCuts(file, { onCut, onProgress }) {
+/** Finds the cuts in `file`: { done, cancel }, done resolving to them, in seconds. `onRate` gets its frames a second first. */
+export function findCuts(file, { onRate, onCut, onProgress }) {
   // A worker must come from the page's own address; elsewhere (a copy run locally) a small one of its own imports it.
   const own = new URL(FINDER).origin === location.origin;
   const url = own ? FINDER : URL.createObjectURL(new Blob([`import ${JSON.stringify(FINDER)};`], { type: 'text/javascript' }));
@@ -30,8 +30,9 @@ export function findCuts(file, { onCut, onProgress }) {
     };
     (async () => {
       const { frameRate } = JSON.parse(await call('Open', file));
+      onRate(frameRate.num / frameRate.den);
       const { shots } = JSON.parse(await call('Detect', '{}'));
-      resolve({ cuts: shots.slice(1).map(s => seconds(s.startTimecode)), rate: frameRate.num / frameRate.den });
+      resolve(shots.slice(1).map(s => seconds(s.startTimecode)));
     })().catch(reject);
   }).finally(() => {
     worker.terminate();

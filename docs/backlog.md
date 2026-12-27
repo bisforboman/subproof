@@ -4,12 +4,6 @@ Next is in priority order. A finished item moves to `docs/backlog-done.md`.
 
 ## Next
 
-- Loaded cuts are lost when a video is added after them, or while the finder is running
-  - Why: seen on the page 2026-12-27. Adding a video clears every cut (`leaveVideo`), and loading a list during a search
-    stops the search, whose "Stopped." then clears the list. Stopping also throws away the cuts found so far, perhaps
-    after 20 minutes: keep them, and say how far the search came
-  - Status: Next
-
 - Read a subtitle with a blank line inside its text
   - Why: one such subtitle makes the page refuse the whole file ("Line 5: expected times"); FFmpeg reads it, seen
     2026-12-27. A block that can't be read at all should be a problem in the list, with the rest still checked
