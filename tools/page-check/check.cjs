@@ -154,6 +154,15 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
       await page.mouse.up();
       await near(33.25, 'a drag');
 
+      // Subtitle 9 is shaded down through the sound, the empty time before it isn't.
+      const shade = seconds => page.evaluate(at => {
+        const c = document.getElementById('timeline'), v = document.getElementById('video');
+        const px = Math.round(((at - v.currentTime) / 20 + 0.5) * c.width);
+        return [...c.getContext('2d').getImageData(px, c.height - 3, 1, 1).data].join();
+      }, seconds);
+      assert.equal(await shade(33.8), await shade(35.5));
+      assert.notEqual(await shade(35.5), await shade(30));
+
       // The cuts, found by shotdetector-web's live worker: this is also the check that it still answers as it did.
       await page.click('#find-cuts');
       await page.locator('#cuts-note', { hasText: '2 cuts found.' }).waitFor({ timeout: 60000 });

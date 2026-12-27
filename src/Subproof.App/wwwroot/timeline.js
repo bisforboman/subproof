@@ -62,6 +62,18 @@ export function timeline({ canvas, video, data }) {
     for (let t = Math.max(0, Math.ceil(from / step) * step); t < Math.min(from + span, length()); t += step)
       context.fillText(`${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`, x(t) + 3, TOP / 2);
 
+    // Each subtitle's time through the whole height, behind the sound: whether it comes and goes with the speech.
+    (subtitles ?? []).forEach((s, i) => {
+      const left = x(s.start), wide = Math.max(2, x(s.end) - left);
+      if (left > width || left + wide < 0) return;
+      context.fillStyle = colours[bad.has(i) ? 'bad-cue' : 'cue'];
+      context.fillRect(left, TOP, wide, height - TOP);
+      context.fillStyle = colours[bad.has(i) ? 'bad' : 'accent'];
+      context.fillRect(left, TOP, 1, height - TOP);
+      context.fillRect(left + wide - 1, TOP, 1, height - TOP);
+    });
+
+    context.fillStyle = colours.muted;
     if (peaks) {
       // Drawn against the film's own loudest moment, so that a quiet mix is seen too.
       if (measured !== peaks) [measured, loudest] = [peaks, Math.max(0.05, peaks.reduce((a, b) => Math.max(a, b), 0))];
