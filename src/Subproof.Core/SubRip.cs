@@ -14,15 +14,57 @@ public static partial class SubRip
     public static IReadOnlyList<Subtitle> Parse(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        string[] lines = text.TrimStart('\uFEFF').ReplaceLineEndings("\n").Split('\n');
-        var subtitles = new List<Subtitle>();
+        string[] lines = Lines(text);
+        return [.. Blocks(lines).Select(b => Read(lines, b))];
+    }
+
+    /// <summary>
+    /// The file's text with its subtitles changed to these, one for each it has, in its order. Only what differs is
+    /// written: the rest, positions and numbers too, stays as it was.
+    /// </summary>
+    /// <exception cref="ArgumentException">Not as many as in the file.</exception>
+    public static string Update(string text, IReadOnlyList<Subtitle> subtitles)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(subtitles);
+        string[] lines = Lines(text);
+        var blocks = Blocks(lines);
+        if (blocks.Count != subtitles.Count)
+            throw new ArgumentException($"{subtitles.Count} subtitles for a file of {blocks.Count}.", nameof(subtitles));
+
+        var written = new List<string>();
+        int from = 0;
+        for (int i = 0; i < blocks.Count; i++)
+        {
+            var (block, now, then) = (blocks[i], Read(lines, blocks[i]), subtitles[i]);
+            written.AddRange(lines[from..(block.First - 1)]);
+            string rest = lines[block.First - 1][(block.Times.Groups[8].Index + block.Times.Groups[8].Length)..];
+            written.Add(now.Start == then.Start && now.End == then.End ? lines[block.First - 1] : $"{Clock(then.Start)} --> {Clock(then.End)}{rest}");
+
+            // A blank line would end the subtitle.
+            written.AddRange(now.Text == then.Text ? lines[block.First..block.End] : Lines(then.Text).Where(l => !string.IsNullOrWhiteSpace(l)));
+            from = block.End;
+        }
+
+        written.AddRange(lines[from..]);
+        return string.Join(text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n", written);
+    }
+
+    private static string[] Lines(string text) => text.TrimStart('\uFEFF').ReplaceLineEndings("\n").Split('\n');
+
+    private static Subtitle Read(string[] lines, Block block) =>
+        new(Time(block.Times, 1), Time(block.Times, 5), string.Join('\n', lines[block.First..block.End]));
+
+    private static List<Block> Blocks(string[] lines)
+    {
+        var blocks = new List<Block>();
         int i = 0;
         while (true)
         {
             while (i < lines.Length && string.IsNullOrWhiteSpace(lines[i]))
                 i++;
             if (i == lines.Length)
-                return subtitles;
+                return blocks;
 
             if (IsNumber(lines[i]))
                 i++;
@@ -33,8 +75,14 @@ public static partial class SubRip
             int first = ++i;
             while (i < lines.Length && !string.IsNullOrWhiteSpace(lines[i]))
                 i++;
-            subtitles.Add(new Subtitle(Time(times, 1), Time(times, 5), string.Join('\n', lines[first..i])));
+            blocks.Add(new Block(times, first, i));
         }
+    }
+
+    private static string Clock(TimeSpan time)
+    {
+        long ms = (long)Math.Round(Math.Max(0, time.TotalMilliseconds));
+        return string.Create(CultureInfo.InvariantCulture, $"{ms / 3600000:00}:{ms / 60000 % 60:00}:{ms / 1000 % 60:00},{ms % 1000:000}");
     }
 
     private static bool IsNumber(string line) => line.Trim().All(char.IsAsciiDigit);
@@ -48,4 +96,7 @@ public static partial class SubRip
     // Some programs write a full stop for the comma. Anything after the times (positions) is ignored.
     [GeneratedRegex(@"^\s*([0-9]{1,3}):([0-5][0-9]):([0-5][0-9])[,.]([0-9]{3})\s*-->\s*([0-9]{1,3}):([0-5][0-9]):([0-5][0-9])[,.]([0-9]{3})(?:\s.*)?$")]
     private static partial Regex Times();
+
+    // A subtitle in the file: its times' match, and its text's lines, from First up to End.
+    private sealed record Block(Match Times, int First, int End);
 }

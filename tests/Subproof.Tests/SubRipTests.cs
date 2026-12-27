@@ -52,4 +52,32 @@ public class SubRipTests
     [InlineData("1", "Line 1:")]
     public void Names_the_line_that_is_not_a_subtitle(string text, string line) =>
         Assert.StartsWith(line, Assert.Throws<FormatException>(() => SubRip.Parse(text)).Message, StringComparison.Ordinal);
+
+    [Fact]
+    public void Writing_the_same_subtitles_changes_nothing()
+    {
+        const string odd = "\r\n7\r\n00:00:01.200 --> 00:00:03.600 X1:10 X2:20\r\nOne \r\n\r\n\r\n0:00:04,000-->0:00:06,640\r\nTwo";
+        Assert.Equal(odd, SubRip.Update(odd, SubRip.Parse(odd)));
+    }
+
+    [Fact]
+    public void Writes_only_what_differs()
+    {
+        const string file = "7\r\n00:00:01.200 --> 00:00:03.600 X1:10 X2:20\r\nOne\r\n\r\n8\r\n00:00:04.000 --> 00:00:06.640\r\nTwo\r\n";
+        Subtitle[] changed = [new(TimeSpan.FromMilliseconds(1200), TimeSpan.FromMilliseconds(3599.6), "One"), new(TimeSpan.FromMilliseconds(4000), TimeSpan.FromMilliseconds(6640), "Two\n\n \nand three\n")];
+        Assert.Equal(
+            "7\r\n00:00:01,200 --> 00:00:03,600 X1:10 X2:20\r\nOne\r\n\r\n8\r\n00:00:04.000 --> 00:00:06.640\r\nTwo\r\nand three\r\n",
+            SubRip.Update(file, changed));
+    }
+
+    [Fact]
+    public void Writes_hours_above_99_and_never_before_the_start()
+    {
+        string written = SubRip.Update(TwoSubtitles, [new(TimeSpan.FromSeconds(-1), TimeSpan.FromHours(100), ""), Two[1]]);
+        Assert.StartsWith("1\n00:00:00,000 --> 100:00:00,000\n\n2\n", written, StringComparison.Ordinal);
+        Assert.Equal(2, SubRip.Parse(written).Count);
+    }
+
+    [Fact]
+    public void Another_number_of_subtitles_is_refused() => Assert.Throws<ArgumentException>(() => SubRip.Update(TwoSubtitles, [Two[0]]));
 }

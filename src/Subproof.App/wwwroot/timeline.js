@@ -1,12 +1,18 @@
 // The timeline under the video: the subtitles, the sound and the cuts around the moment shown, which stays in the
-// middle. Dragging moves through the film, a tap goes to that moment.
+// middle. Dragging moves through the film, a tap goes to that moment and selects the subtitle there, whose edges can
+// then be dragged.
 import { RATE } from './sound.js';
 
 const SPANS = [5, 10, 20, 40, 90, 240, 600, 1800, 7200];
+const SNAP = 8, GRIP = { mouse: 7, other: 16 };   // pixels
 const TOP = 16, BARS = 26;   // the times' row and the subtitles' row, in pixels
 
-/** `data()` gives { subtitles, bad (a Set of places with problems), cuts, peaks }, each maybe null. */
-export function timeline({ canvas, video, data }) {
+/**
+ * `data()` gives { subtitles, bad (a Set of places with problems), cuts, peaks, selected (a place), frame, gap (seconds,
+ * the shortest a subtitle can be and the space between two) }. `select(place or null)` and `retime(place, { start, end })`
+ * are called for what is done here.
+ */
+export function timeline({ canvas, video, data, select, retime }) {
   const context = canvas.getContext('2d'), probe = document.createElement('i');
   probe.hidden = true;
   canvas.after(probe);
@@ -18,6 +24,7 @@ export function timeline({ canvas, video, data }) {
   };
   const length = () => Number.isFinite(video.duration) ? video.duration : 0;
   const now = () => wanted ?? video.currentTime;
+  let edge = null;   // the edge being dragged: { place, side, from, x, middle, start, end, moved }
 
   function seek(time) {
     wanted = Math.max(0, Math.min(length(), time));
@@ -49,7 +56,8 @@ export function timeline({ canvas, video, data }) {
       canvas.height = Math.round(height * scale);
     }
     colours ??= Object.fromEntries(['fg', 'muted', 'line', 'panel', 'accent', 'bad', 'cue', 'bad-cue', 'cut', 'bg'].map(n => [n, colour(n)]));
-    const { subtitles, bad, cuts, peaks } = data(), from = now() - span / 2, x = t => (t - from) / span * width;
+    const { subtitles: all, bad, cuts, peaks, selected } = data(), from = (edge?.middle ?? now()) - span / 2, x = t => (t - from) / span * width;
+    const subtitles = edge ? all?.map((s, i) => i === edge.place ? { ...s, start: edge.start, end: edge.end } : s) : all;
     context.setTransform(scale, 0, 0, scale, 0, 0);
     context.clearRect(0, 0, width, height);
     context.fillStyle = colours.panel;
@@ -101,37 +109,100 @@ export function timeline({ canvas, video, data }) {
       context.rect(left, TOP, wide - 4, BARS);
       context.clip();
       context.fillStyle = colours.fg;
-      context.fillText(`${i + 1} ${s.text.replace(/<[^>]*>|\{\\[^}]*\}/g, '').replace(/\n/g, ' ')}`, Math.max(left, 0) + 5, TOP + BARS / 2 + 1);
+      context.fillText(edge?.place === i ? `${(s.end - s.start).toFixed(2)} s` : `${i + 1} ${s.text.replace(/<[^>]*>|\{\\[^}]*\}/g, '').replace(/\n/g, ' ')}`, Math.max(left, 0) + 5, TOP + BARS / 2 + 1);
       context.restore();
     });
 
     context.fillStyle = colours.cut;
     for (const c of cuts) if (c > from && c < from + span) context.fillRect(x(c) - 1, 0, 2, height);
     context.fillStyle = colours.fg;
-    context.fillRect(width / 2 - 1, 0, 2, height);
+    context.fillRect(x(now()) - 1, 0, 2, height);
+
+    const chosen = subtitles?.[selected];
+    if (chosen) {
+      context.fillStyle = colours[bad.has(selected) ? 'bad' : 'accent'];
+      for (const [at, inwards] of [[x(chosen.start), 1], [x(chosen.end), -1]]) {
+        context.fillRect(at - 1.5, TOP, 3, height - TOP);
+        context.beginPath();
+        context.roundRect(inwards > 0 ? at - 8 : at, (TOP + BARS + height) / 2 - 14, 8, 28, 3);
+        context.fill();
+      }
+    }
 
     canvas.setAttribute('aria-valuemax', length().toFixed(1));
     canvas.setAttribute('aria-valuenow', now().toFixed(1));
     canvas.setAttribute('aria-valuetext', `${now().toFixed(1)} seconds`);
   }
 
+  const timeAt = e => now() + ((e.clientX - canvas.getBoundingClientRect().left) / canvas.clientWidth - 0.5) * span;
+
+  // The selected subtitle's edge under the pointer: 'start', 'end' or null.
+  function edgeAt(e) {
+    const { subtitles, selected } = data(), s = subtitles?.[selected];
+    if (!s) return null;
+    const far = t => Math.abs(t - timeAt(e)) / span * canvas.clientWidth;
+    const side = far(s.start) < far(s.end) ? 'start' : 'end';
+    return far(s[side]) <= (e.pointerType === 'mouse' ? GRIP.mouse : GRIP.other) ? side : null;
+  }
+
+  // Moves the dragged edge, to a cut or a neighbour when near one: a start on the cut, an end the gap before it.
+  function moveEdge(e) {
+    const { subtitles, cuts, frame, gap } = data(), { place, side } = edge, start = side === 'start';
+    const time = edge.from + (e.clientX - edge.x) / canvas.clientWidth * span;
+    const places = cuts.map(c => start ? c : c - gap);
+    subtitles.forEach((s, i) => { if (i !== place) places.push(start ? s.end + gap : s.start - gap); });
+    const nearest = places.reduce((a, b) => Math.abs(b - time) < Math.abs(a - time) ? b : a, Infinity);
+    const to = Math.abs(nearest - time) / span * canvas.clientWidth <= SNAP ? nearest : time;
+    edge[side] = start ? Math.max(0, Math.min(to, edge.end - frame)) : Math.max(to, edge.start + frame);
+    draw();
+  }
+
   let drag = null;
   canvas.addEventListener('pointerdown', e => {
     if (e.button) return;
+    const side = edgeAt(e);
+    if (side) {
+      const { subtitles, selected } = data(), { start, end } = subtitles[selected];
+      edge = { place: selected, side, start, end, from: side === 'start' ? start : end, x: e.clientX, middle: now(), moved: false };
+      canvas.setPointerCapture(e.pointerId);
+      return;
+    }
     drag = { x: e.clientX, time: now(), moved: false };
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', e => {
-    if (!drag) return;
+    if (edge) {
+      if (Math.abs(e.clientX - edge.x) > 3) edge.moved = true;
+      if (edge.moved) moveEdge(e);
+      return;
+    }
+    if (!drag) {
+      canvas.style.cursor = edgeAt(e) ? 'ew-resize' : '';
+      return;
+    }
     const dx = e.clientX - drag.x;
     if (Math.abs(dx) > 4) drag.moved = true;
     if (drag.moved) seek(drag.time - dx / canvas.clientWidth * span);
   });
   canvas.addEventListener('pointerup', e => {
-    if (drag && !drag.moved) seek(drag.time + ((e.clientX - canvas.getBoundingClientRect().left) / canvas.clientWidth - 0.5) * span);
+    if (edge) {
+      const { place, start, end, moved } = edge;
+      edge = null;
+      if (moved) retime(place, { start, end });
+      draw();
+      return;
+    }
+    if (drag && !drag.moved) {
+      const time = timeAt(e), place = (data().subtitles ?? []).findLastIndex(s => s.start <= time && time < s.end);
+      select(place < 0 ? null : place);
+      seek(time);
+    }
     drag = null;
   });
-  canvas.addEventListener('pointercancel', () => { drag = null; });
+  canvas.addEventListener('pointercancel', () => {
+    drag = edge = null;
+    draw();
+  });
   canvas.addEventListener('keydown', e => {
     const by = { ArrowLeft: -1, ArrowRight: 1, PageDown: -span / 2, PageUp: span / 2 }[e.key];
     if (by === undefined) return;

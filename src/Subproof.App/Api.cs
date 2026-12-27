@@ -23,12 +23,27 @@ public static partial class Api
         }
         catch (FormatException e)
         {
-            return Json(new CheckResponse(e.Message, [], []));
+            return Json(new CheckResponse(e.Message, [], [], []));
         }
 
-        var problems = Checks.Run(subtitles, Rules.Parse(rules), cuts);
-        return Json(new CheckResponse(null, [.. subtitles.Select(s => new SubtitleResponse(s.Start.TotalSeconds, s.End.TotalSeconds, s.Text))], problems));
+        var parsed = Rules.Parse(rules);
+        var problems = Checks.Run(subtitles, parsed, cuts);
+        return Json(new CheckResponse(null, [.. subtitles.Select(Response)], problems, [.. problems.Select(p => Fixes.For(subtitles, parsed, cuts, p) is Subtitle s ? Response(s) : null)]));
     }
+
+    /// <summary>The file's text with one subtitle changed; times are in seconds.</summary>
+    [JSExport]
+    public static string Edit(string text, int index, double start, double end, string words)
+    {
+        Subtitle[] subtitles = [.. SubRip.Parse(text)];
+        subtitles[index] = new Subtitle(TimeSpan.FromMilliseconds(Math.Round(start * 1000)), TimeSpan.FromMilliseconds(Math.Round(end * 1000)), words);
+        return SubRip.Update(text, subtitles);
+    }
+
+    /// <summary>The file's text with every problem fixed that has a fix.</summary>
+    [JSExport]
+    public static string FixAll(string text, string rules, [JSMarshalAs<JSType.Array<JSType.Number>>] double[] cuts) =>
+        SubRip.Update(text, Fixes.All(SubRip.Parse(text), Rules.Parse(rules), cuts));
 
     /// <summary>Reads a rules file's text. Answers <see cref="RulesResponse"/> as JSON.</summary>
     [JSExport]
@@ -47,11 +62,16 @@ public static partial class Api
         return JsonSerializer.Serialize(response, ApiJson.Default.RulesResponse);
     }
 
+    private static SubtitleResponse Response(Subtitle s) => new(s.Start.TotalSeconds, s.End.TotalSeconds, s.Text);
+
     private static string Json(CheckResponse response) => JsonSerializer.Serialize(response, ApiJson.Default.CheckResponse);
 }
 
-/// <summary>What a check answers: why the file couldn't be read, or its subtitles and their problems.</summary>
-internal sealed record CheckResponse(string? Error, IReadOnlyList<SubtitleResponse> Subtitles, IReadOnlyList<Problem> Problems);
+/// <summary>
+/// What a check answers: why the file couldn't be read, or its subtitles, their problems and for each
+/// problem its subtitle as fixed, or null.
+/// </summary>
+internal sealed record CheckResponse(string? Error, IReadOnlyList<SubtitleResponse> Subtitles, IReadOnlyList<Problem> Problems, IReadOnlyList<SubtitleResponse?> Fixes);
 
 /// <summary>A rules file read: why it couldn't be, or its text with every rule written out.</summary>
 internal sealed record RulesResponse(string? Error, string? Rules);

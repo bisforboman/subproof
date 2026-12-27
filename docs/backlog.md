@@ -4,6 +4,14 @@ Next is in priority order. A finished item moves to `docs/backlog-done.md`.
 
 ## Next
 
+- Say how much to cut from a subtitle that is too fast and has no room
+  - Why: it has no automatic fix, so a person shortens it and wants to know by how much
+  - Status: Next
+
+- Add, delete, split and merge subtitles
+  - Why: the editor changes only the ones there are
+  - Status: Next
+
 - WebVTT
   - Why: step 1 of the plan
   - Status: Next

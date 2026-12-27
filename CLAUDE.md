@@ -28,9 +28,13 @@ What it is to be, in which order, and the limits: docs/plan.md. The work: docs/b
   are given to it).
 - `src/Subproof.App`: the page. `wwwroot/` (plain HTML, CSS and JavaScript) and `Api`, the .NET it calls on browser-wasm
   (published without the wasm-tools workload). Text from a file goes into the page as text, never as HTML.
-  `player.js` (the video, the subtitles as its text track), `timeline.js` (canvas), `sound.js` (the waveform; an MP4's AAC
+  `player.js` (the video, the subtitles as its text track), `timeline.js` (canvas; the selected
+  subtitle's edges dragged), `sound.js` (the waveform; an MP4's AAC
   read on its own), `cuts.js` (shotdetector-web's live worker finds the cuts: its messages are that project's internals,
   so page-check, which runs it, is what tells when they change).
+- Editing: `Fixes` (Core) offers a fix only if it takes its problem away and neither makes another nor makes one worse;
+  `SubRip.Update` writes only what differs. The page's truth is the file's text (`file.text` in `app.js`): every change goes
+  through `change()`, one after another, and undo is the texts before.
 - `tests/Subproof.Tests`: xunit.
 - `tools/page-check`: the published page in Chrome (`dotnet publish src/Subproof.App -c Release -o out/publish`, `npm ci
   --prefix tools/page-check`, `node tools/page-check/check.cjs out/publish/wwwroot [screenshots' folder]`; `CHROME` names
