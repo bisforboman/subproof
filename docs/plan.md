@@ -26,11 +26,11 @@ EBU STL, image-based or burned-in subtitles; subtitle tracks inside a video file
 
 | Check | Limit | Automatic fix |
 |---|---|---|
-| Reading speed | 17 characters per second | Extend it if there is room, otherwise say how much to cut |
+| Reading speed | 17 characters per second | Extend it if there is room |
 | Line length and count | 42 characters, 2 lines | Break the line again |
 | Time on screen | 5/6 s to 7 s | Extend when too short |
 | Overlap and gap | 2 frames between subtitles | End the first one earlier |
-| Beside a cut | 12 frames (placeholder, no source yet) | Snap to the cut |
+| Beside a cut | 12 frames (placeholder, no source yet) | End the gap before the cut, or start on it |
 | End of programme | Nothing after the last frame | End with the picture |
 
 All limits adjustable. Speed, line length, duration and gap are Netflix's **as quoted in search results**, not yet read

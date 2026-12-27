@@ -9,6 +9,7 @@ import { timeline } from './timeline.js';
 const $ = id => document.getElementById(id);
 const WORDS = ['name', 'source'];
 const FIELDS = [...WORDS, 'maxCharactersPerSecond', 'maxLineLength', 'maxLines', 'minSeconds', 'maxSeconds', 'minGapFrames', 'cutFrames', 'frameRate'];
+const EXAMPLE = 'The example';
 const KEPT = 'subproof.limits';
 
 // A value just past its limit must not be rounded back onto it: up when it is over, down when it is under.
@@ -17,6 +18,7 @@ const under = (value, digits) => String(Math.floor(value * 10 ** digits + 1e-6) 
 const count = (n, word) => `${n} ${word}${Number(n) === 1 ? '' : 's'}`;
 
 const KINDS = {
+  noText: ['No text', () => 'No text'],
   endsBeforeItStarts: ['Ends before it starts', () => 'Ends when it starts, or before'],
   tooFast: ['Too fast', p => `Too fast: ${over(p.value, 1)} characters per second, at most ${p.limit}`],
   tooShort: ['Too short', p => `Too short: ${under(p.value, 3)} s on screen, at least ${under(p.limit, 3)}`],
@@ -38,7 +40,8 @@ const api = (async () => {
 })();
 api.catch(() => fail('The checker couldn\'t be loaded. Reload the page to try again.'));
 
-let file = null;   // { name, text, note }
+let file = null;   // { name, text, note, saved (the text as opened or last downloaded), original, past: [{ text, typed, selected }] }
+let selected = null;   // the place of the subtitle in the editor
 let result = null;
 let only = null;   // the one kind shown, or null for all
 const video = player({
@@ -54,7 +57,9 @@ const video = player({
 const line = timeline({
   canvas: $('timeline'),
   video: $('video'),
-  data: () => ({ subtitles: result?.subtitles, bad: new Set(result?.problems.map(p => p.index)), cuts, peaks }),
+  data: () => ({ subtitles: result?.subtitles, bad: new Set(result?.problems.map(p => p.index)), cuts, peaks, selected, frame: frame(), gap: Number($('minGapFrames').value) * frame() }),
+  select: pickSubtitle,
+  retime: (place, times) => edit(place, times, `Subtitle ${place + 1} is now ${clock(times.start)} to ${clock(times.end)}.`),
 });
 let cuts = [];      // seconds
 let rate = null;    // the video's frames a second, known once its cuts have been looked for
@@ -64,8 +69,11 @@ let sound = null;   // the reading of the sound: an AbortController
 let film = null;    // the video's file
 let turn = 0;      // the newest check: an older one that finishes later is dropped
 
+const frame = () => 1 / (rate || Number($('frameRate').value) || 25);   // seconds
+
 function fail(message) {
   result = null;
+  pickSubtitle(null);
   line.draw();
   video.subtitles([]);
   $('status').textContent = message;
@@ -94,9 +102,7 @@ async function check() {
     const rules = await readRules();
     if (mine !== turn) return;
     if (!rules) return fail('Not checked: the rules need a correction.');
-    // The video's own frame rate, once known, rather than the one in the rules.
-    const inForce = rate ? JSON.stringify({ ...JSON.parse(rules), frameRate: rate }) : rules;
-    answer = JSON.parse((await api).Check(file.text, inForce, cuts));
+    answer = JSON.parse((await api).Check(file.text, inForce(rules), cuts));
   } catch {
     if (mine === turn) fail('The check failed. Reload the page to try again.');
     return;
@@ -111,15 +117,24 @@ async function check() {
   show();
 }
 
+// The video's own frame rate, once known, rather than the one in the rules.
+const inForce = rules => rate ? JSON.stringify({ ...JSON.parse(rules), frameRate: rate }) : rules;
+
 const kindOf = problem => problem.kind[0].toLowerCase() + problem.kind.slice(1);
 
 function show() {
   line.draw();
-  const { subtitles, problems } = result;
+  const { subtitles, problems, fixes } = result, fixable = fixes.filter(Boolean).length;
   $('result').hidden = false;
   $('summary').className = problems.length ? '' : 'good';
   $('summary').textContent = problems.length ? count(problems.length, 'problem') : 'No problems found';
   $('file-line').textContent = `${file.name}, ${count(subtitles.length, 'subtitle')}. Rules: ${$('rules-name').textContent}. ${cuts.length ? `${count(cuts.length, 'cut')}. ` : ''}${rate ? `${+rate.toFixed(3)} frames per second, from the video. ` : ''}${file.note}`;
+
+  $('fix-all').hidden = !fixable;
+  $('fix-all').textContent = fixable === problems.length ? `Fix all (${fixable})` : `Fix ${fixable} of ${problems.length}`;
+  $('undo').disabled = $('editor-undo').disabled = !file.past.length;
+  $('download').disabled = file.text === file.original;
+  showEditor();
 
   const totals = new Map();
   for (const p of problems) totals.set(kindOf(p), (totals.get(kindOf(p)) ?? 0) + 1);
@@ -138,23 +153,32 @@ function show() {
     ? [chip(null, 'All'), ...Object.keys(KINDS).filter(k => totals.has(k)).map(k => chip(k, `${KINDS[k][0]} (${totals.get(k)})`))]
     : []);
 
-  $('problems').replaceChildren(...problems.filter(p => !only || kindOf(p) === only).map(p => {
-    const li = document.createElement('li'), s = subtitles[p.index];
-    let when = element('time', `${p.index + 1} · ${clock(s.start)}`);
-    if (video.name()) {
-      const jump = document.createElement('button');
-      jump.type = 'button';
-      jump.append(when);
-      jump.setAttribute('aria-label', `Show subtitle ${p.index + 1} in the video, at ${clock(s.start)}`);
-      jump.onclick = () => {
-        for (const other of $('problems').children) other.classList.toggle('shown', other === li);
+  $('problems').replaceChildren(...problems.map((p, i) => [p, fixes[i]]).filter(([p]) => !only || kindOf(p) === only).map(([p, fix]) => {
+    const li = document.createElement('li'), s = subtitles[p.index], when = document.createElement('button');
+    li.dataset.place = p.index;
+    li.classList.toggle('shown', p.index === selected);
+    when.type = 'button';
+    when.append(element('time', `${p.index + 1} · ${clock(s.start)}`));
+    when.setAttribute('aria-label', video.name() ? `Show subtitle ${p.index + 1} in the video, at ${clock(s.start)}` : `Edit subtitle ${p.index + 1}, at ${clock(s.start)}`);
+    when.onclick = () => {
+      pickSubtitle(p.index);
+      if (video.name()) {
         // Shown where it is seen: an overlap where the second subtitle comes in, one hanging over a cut after the cut.
         const from = kindOf(p) === 'overlap' ? subtitles[p.next].start : kindOf(p) === 'hangsOverCut' ? p.cut : s.start;
         video.show({ start: from, end: kindOf(p) === 'overlap' ? Math.min(s.end, subtitles[p.next].end) : s.end });
-      };
-      when = jump;
-    }
+      }
+    };
     li.append(when, element('strong', KINDS[kindOf(p)][1](p)), element('p', s.text || '(no text)'));
+    if (fix) {
+      const b = element('button', fix.text !== s.text ? 'Fix: break the lines again' : fix.start !== s.start ? `Fix: start at ${clock(fix.start)}` : `Fix: end at ${clock(fix.end)}`);
+      b.type = 'button';
+      b.className = 'aside';
+      b.onclick = () => {
+        edit(p.index, fix, `Subtitle ${p.index + 1} fixed.`);
+        $('summary').focus({ preventScroll: true });   // the button goes with its problem
+      };
+      li.append(b);
+    }
     if (p.cut != null) {
       const no = element('button', 'Not a cut');
       no.type = 'button';
@@ -166,6 +190,189 @@ function show() {
   }));
 }
 
+// Editing. The file's text is what is edited, so that all that isn't changed stays as it was; changes are made one after
+// another, since each needs the text the one before it left.
+let editing = Promise.resolve();
+
+function change(make, what, then) {
+  const mine = file;
+  editing = editing.then(async () => {
+    if (mine !== file || !result) return;
+    const text = await make(await api, file.text), last = file.past.at(-1), typed = what?.typing;
+    if (text === file.text) return;
+    // Typing in one subtitle is undone as one change.
+    if (typed === undefined || last?.typed !== typed) file.past.push({ text: file.text, typed, selected });
+    file.text = text;
+    then?.();
+    $('edit-note').textContent = typeof what === 'string' ? what : '';
+    await check();
+  }).catch(() => { $('edit-note').textContent = 'That change couldn\'t be made.'; });
+  return editing;
+}
+
+// `changes`: any of { start, end, text }; the rest is as the subtitle is when its turn comes.
+function edit(place, changes, what) {
+  if (rearranging) return editing;   // the place may be another's in a moment
+  return change((net, text) => {
+    const s = { ...result.subtitles[place], ...changes };
+    return net.Edit(text, place, s.start, s.end, s.text);
+  }, what);
+}
+
+// Adding, splitting, merging and deleting move the subtitles after them to other places, so until one is done nothing
+// else is taken: a second press would be about another subtitle than the one it was meant for.
+let rearranging = false;
+
+async function rearrange(make, what) {
+  if (rearranging || !result) return false;
+  keepWords();
+  rearranging = true;
+  $('editor').inert = $('problems').inert = true;
+  let place = null;
+  try {
+    await change(async (net, text) => {
+      const answer = JSON.parse(await make(net, text, inForce(await readRules())));
+      if (answer.error) {
+        $('edit-note').textContent = $('editor-title').textContent = answer.error;
+        return text;
+      }
+      place = answer.place;
+      return answer.text;
+    }, what, () => { selected = place; });
+  } finally {
+    rearranging = false;
+    $('editor').inert = $('problems').inert = false;
+  }
+  return place !== null;
+}
+
+const playhead = () => video.name() ? $('video').currentTime : -1;
+
+async function add(at) {
+  if (await rearrange((net, text, rules) => net.Add(text, rules, at()), 'Added. Write its text.')) $('words').focus();
+}
+$('add-here').onclick = () => add(playhead);
+$('add-after').onclick = () => {
+  const place = selected;
+  add(() => result.subtitles[place].end);
+};
+$('split').onclick = async () => {
+  const place = selected, words = $('words'), caret = words.dataset.used === String(place) ? words.selectionStart : -1;
+  if (await rearrange((net, text, rules) => net.Split(text, place, rules, cuts, caret, playhead()), `Subtitle ${place + 1} is now two.`)) $('split').focus();
+};
+$('merge').onclick = async () => {
+  const place = selected;
+  if (await rearrange((net, text, rules) => net.Merge(text, place, rules), `Subtitles ${place + 1} and ${place + 2} are now one.`)) $('merge').focus();
+};
+$('delete').onclick = async () => {
+  const place = selected;
+  if (await rearrange((net, text) => net.Remove(text, place), `Subtitle ${place + 1} deleted.`)) $('delete').focus();
+};
+
+function pickSubtitle(place) {
+  if (place !== selected) keepWords();
+  selected = place;
+  for (const li of $('problems').children) li.classList.toggle('shown', Number(li.dataset.place) === place);
+  showEditor();
+  line.draw();
+}
+
+function showEditor() {
+  const s = result?.subtitles[selected];
+  $('editor').hidden = !s;
+  if (!s) return;
+  $('editor-title').textContent = `Subtitle ${selected + 1}`;
+  $('start-time').textContent = clock(s.start);
+  $('end-time').textContent = clock(s.end);
+  $('merge').disabled = selected === result.subtitles.length - 1;
+  $('delete').disabled = result.subtitles.length === 1;
+  const visible = [...s.text.replace(/<\/?(i|b|u|s|font)(\s[^>]*)?>|\{\\[^}]*\}/gi, '').split('\n').map(l => l.trim()).join('')].length;
+  $('figures').textContent = s.end > s.start ? `${(s.end - s.start).toFixed(2)} s, ${(visible / (s.end - s.start)).toFixed(1)} characters/s` : '';
+  if (document.activeElement !== $('words') || $('words').dataset.place !== String(selected)) $('words').value = s.text;
+  $('words').dataset.place = selected;
+}
+// Where the text is split: where the cursor was put, if it was.
+$('words').onfocus = () => { $('words').dataset.used = $('words').dataset.place; };
+
+// What is scrolled to, a button reached with Tab too, stops clear of the video above and the editor below.
+const covered = new ResizeObserver(() => {
+  document.documentElement.style.scrollPadding = `${$('player').offsetHeight + 8}px 0 ${$('editor').offsetHeight + 8}px`;
+});
+covered.observe($('player'));
+covered.observe($('editor'));
+
+// Typing is kept shortly after it stops, or at once when something else is done.
+let typing = null;
+function keepWords() {
+  if (typing === null) return;
+  clearTimeout(typing);
+  typing = null;
+  const place = Number($('words').dataset.place);
+  edit(place, { text: $('words').value }, { typing: place });
+}
+$('words').oninput = () => {
+  clearTimeout(typing);
+  typing = setTimeout(keepWords, 400);
+};
+$('words').onblur = keepWords;
+$('editor-close').onclick = () => pickSubtitle(null);
+for (const b of document.querySelectorAll('[data-edge]')) {
+  b.onclick = () => {
+    keepWords();
+    const place = selected, side = b.dataset.edge, by = Number(b.dataset.frames) * frame();
+    change((net, text) => {
+      const s = { ...result.subtitles[place] }, to = Math.max(0, s[side] + by);
+      if (side === 'start' ? to >= s.end && s.end > s.start : to <= s.start) return text;   // it would end before it starts
+      s[side] = to;
+      return net.Edit(text, place, s.start, s.end, s.text);
+    });
+  };
+}
+
+$('fix-all').onclick = async () => {
+  keepWords();
+  await editing;
+  if (!result) return;
+  const before = result.problems.length;
+  await change(async (net, text) => net.FixAll(text, inForce(await readRules()), cuts));
+  if (!result) return;
+  const left = result.problems.length;
+  $('edit-note').textContent = `${count(before - left, 'problem')} fixed.${left ? ` ${left} left for you to decide.` : ''}`;
+  $('summary').focus({ preventScroll: true });
+};
+$('undo').onclick = $('editor-undo').onclick = async () => {
+  keepWords();
+  await editing;
+  if (rearranging || !file?.past.length) return;
+  const last = file.past.pop();
+  file.text = last.text;
+  if (selected !== null) selected = last.selected;
+  $('edit-note').textContent = 'Undone.';
+  $('words').blur();
+  await check();
+};
+$('download').onclick = async () => {
+  keepWords();
+  await editing;
+  download(file.text, `${file.name === EXAMPLE ? 'example' : file.name.replace(/\.srt$/i, '')}.fixed.srt`, 'application/x-subrip');
+  file.saved = file.text;
+};
+
+const unsaved = () => file && file.text !== file.saved;
+addEventListener('beforeunload', e => { if (unsaved()) e.preventDefault(); });
+
+// Puts another file in place of the one open, unless its changes would be lost and are wanted.
+async function replaceFile(next) {
+  keepWords();
+  await editing;
+  if (unsaved() && !confirm(`Your changes to ${file.name} aren't downloaded. Open ${next.name} without them?`)) return;
+  file = { ...next, original: next.text, saved: next.text, past: [] };
+  only = null;
+  $('edit-note').textContent = '';
+  pickSubtitle(null);
+  await check();
+}
+
 // SRT files don't say their encoding: UTF-16 has a mark, UTF-8 is recognised by being valid, and what is left is taken
 // as Windows-1252, the usual one in western Europe.
 function decode(bytes) {
@@ -175,7 +382,7 @@ function decode(bytes) {
   try {
     return { text: new TextDecoder('utf-8', { fatal: true }).decode(bytes), note: '' };
   } catch {
-    return { text: new TextDecoder('windows-1252').decode(bytes), note: 'Not UTF-8, so read as Windows-1252: check that letters such as å and é look right.' };
+    return { text: new TextDecoder('windows-1252').decode(bytes), note: 'Not UTF-8, so read as Windows-1252: check that letters such as å and é look right. The download is UTF-8.' };
   }
 }
 
@@ -188,9 +395,7 @@ async function open(picked) {
   } catch {
     return fail(`${picked.name} couldn't be read.`);
   }
-  file = { name: picked.name, ...decode(bytes) };
-  only = null;
-  await check();
+  await replaceFile({ name: picked.name, ...decode(bytes) });
 }
 
 // Files dropped or picked: rules (.json) first, so that subtitles with them are checked under them.
@@ -323,11 +528,7 @@ function download(text, name, type) {
   setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 }
 
-$('example').onclick = () => {
-  file = { name: 'The example', text: example, note: 'Made up, with problems on purpose.' };
-  only = null;
-  check();
-};
+$('example').onclick = () => replaceFile({ name: EXAMPLE, text: example, note: 'Made up, with problems on purpose.' });
 
 let depth = 0;
 const files = e => e.dataTransfer?.types.includes('Files');

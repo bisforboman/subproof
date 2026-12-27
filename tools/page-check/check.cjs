@@ -112,7 +112,6 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
           return !v.seeking && JSON.stringify([...v.textTracks[0].activeCues].map(c => c.text)) === want;
         }, JSON.stringify(cues));
       };
-      assert.equal(await page.locator('#problems button').count(), 0);
       await page.setInputFiles('#video-file', film);
       await page.locator('#video-name', { hasText: 'film.mp4' }).waitFor();
       await jump(5, ['My grandmother kept it under\nthe third step for forty years.']);
@@ -180,6 +179,107 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
       await summary.filter({ hasText: '6 problems' }).waitFor();
       await page.setInputFiles('#file', { name: 'film.shotchanges', mimeType: 'text/plain', buffer: Buffer.from('6.400\n00:00:33.360\n') });
       await summary.filter({ hasText: '7 problems' }).waitFor();
+
+      // The selected subtitle's edges are dragged; near a cut they go to it.
+      const times = async () => [await page.textContent('#start-time'), await page.textContent('#end-time')];
+      const drag = async (from, to) => {
+        const at = await page.evaluate(() => document.getElementById('video').currentTime), b = await page.locator('#timeline').boundingBox();
+        const x = t => b.x + ((t - at) / 20 + 0.5) * b.width;
+        await page.mouse.move(x(from), b.y + 80);
+        await page.mouse.down();
+        await page.mouse.move(x(to), b.y + 80, { steps: 4 });
+        await page.mouse.up();
+      };
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.getByRole('button', { name: 'Show subtitle 2 in the video' }).click();
+      await near(6.45, 'subtitle 2 over its cut');
+      assert.deepEqual(await times(), ['00:00:04.000', '00:00:06.640']);
+      if (shots) await page.screenshot({ path: path.join(shots, `editor-${width}.png`) });
+      await drag(6.64, 6.3);
+      await page.locator('#end-time', { hasText: '00:00:06.320' }).waitFor();
+      await summary.filter({ hasText: '6 problems' }).waitFor();
+      await drag(4, 5);
+      await page.waitForFunction(() => /^00:00:0(4.9|5.0)/.test(document.getElementById('start-time').textContent));
+      await page.click('#undo');
+      await page.locator('#start-time', { hasText: '00:00:04.000' }).waitFor();
+      await page.click('#undo');
+      await summary.filter({ hasText: '7 problems' }).waitFor();
+      assert.equal(await page.isDisabled('#undo'), true);
+      assert.equal(await page.isDisabled('#download'), true);
+
+      // By hand: a frame at a time, and the text, which is undone as one change.
+      await page.getByRole('button', { name: 'End one frame earlier' }).click();
+      await page.locator('#end-time', { hasText: '00:00:06.600' }).waitFor();
+      await page.click('#words');
+      await page.keyboard.press('End');
+      await page.keyboard.type(' Or', { delay: 20 });
+      await page.waitForTimeout(600);
+      await page.keyboard.type(' ten.', { delay: 20 });
+      await page.click('#editor-close');
+      await page.waitForFunction(() => [...document.getElementById('video').textTracks[0].cues].some(c => c.text.includes(' Or ten.')));
+      await page.click('#undo');
+      await page.waitForFunction(() => ![...document.getElementById('video').textTracks[0].cues].some(c => c.text.includes(' Or')));
+
+      // Split over its cut, merged again; one added and written, one deleted; every one undone.
+      const count = n => page.waitForFunction(want => document.getElementById('file-line').textContent.includes(`${want} subtitles`), n);
+      const cues = () => page.evaluate(() => [...document.getElementById('video').textTracks[0].cues].map(c => c.text));
+      await page.getByRole('button', { name: 'Show subtitle 2 in the video' }).click();
+      const wrote = await times();
+      await page.click('#split');
+      await count(11);
+      assert.deepEqual((await cues()).slice(1, 3), ['Then we have', 'twenty minutes.']);
+      await page.click('#merge');
+      await count(10);
+      assert.deepEqual(await times(), wrote);
+      assert.equal((await cues())[1], 'Then we have\ntwenty minutes.');
+      await page.click('#editor-undo');
+      await count(11);
+      await page.click('#editor-undo');
+      await count(10);
+      await page.locator('#editor-title', { hasText: /^Subtitle 2$/ }).waitFor();
+      await page.click('#delete');
+      await count(9);
+      assert.equal(await page.inputValue('#words'), 'Did you bring the key?');
+      await page.click('#editor-undo');
+      await count(10);
+      await page.evaluate(() => { document.getElementById('video').currentTime = 29; });
+      await near(29, 'a seek');
+      await page.click('#add-here');
+      await count(11);
+      assert.deepEqual(await times(), ['00:00:29.000', '00:00:31.000']);
+      await page.locator('#problems strong', { hasText: 'No text' }).waitFor();
+      await page.keyboard.type('Wait.');
+      await page.waitForFunction(() => [...document.getElementById('video').textTracks[0].cues].some(c => c.text === 'Wait.'));
+      if (shots) await page.screenshot({ path: path.join(shots, `added-${width}.png`) });
+      await page.click('#editor-undo');
+      await page.locator('#problems strong', { hasText: 'No text' }).waitFor();
+      await page.click('#editor-undo');
+      await count(10);
+
+      // One fix, then all, and the download.
+      await page.getByRole('button', { name: 'Fix: end at 00:00:06.320' }).click();
+      await summary.filter({ hasText: '6 problems' }).waitFor();
+      await page.click('#fix-all');
+      await summary.filter({ hasText: 'No problems found' }).waitFor();
+      assert.equal(await page.textContent('#edit-note'), '6 problems fixed.');
+      if (shots) await page.screenshot({ path: path.join(shots, `fixed-${width}.png`) });
+      const [srtFile] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
+      assert.equal(srtFile.suggestedFilename(), 'example.fixed.srt');
+      const corrected = await readFile(await srtFile.path(), 'utf8');
+      assert.match(corrected, /^1\n00:00:01,200 --> 00:00:03,600\nThe ferry leaves at six\.\n\n2\n00:00:04,000 --> 00:00:06,320\nThen we have\ntwenty minutes\.\n\n3\n00:00:07,200 --> 00:00:09,520\n/);
+      assert.match(corrected, /\n9\n00:00:33,360 --> 00:00:35,960\n<i>That's not the wind\.<\/i>\n/);
+
+      // Another file doesn't take changes away that aren't downloaded, without asking.
+      await page.click('#undo');
+      await summary.filter({ hasText: '6 problems' }).waitFor();
+      const asked = [];
+      const answer = yes => page.once('dialog', d => { asked.push(d.message()); return yes ? d.accept() : d.dismiss(); });
+      answer(false);
+      await pick('tags.srt', srt('No.'));
+      await page.waitForTimeout(300);
+      assert.match(await page.textContent('#file-line'), /^The example/);
+      assert.match(asked[0], /aren't downloaded/);
+      answer(true);
 
       await pick('tags.srt', srt('{\\an8}<font color="red">2 < 3 &amp; <b>5</b></font> <img>'));
       await page.waitForFunction(() => document.getElementById('video').textTracks[0].cues.length === 1);

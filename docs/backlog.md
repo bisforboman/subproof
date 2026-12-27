@@ -15,6 +15,10 @@ Next is in priority order. A finished item moves to `docs/backlog-done.md`.
     2026-12-27. A block that can't be read at all should be a problem in the list, with the rest still checked
   - Status: Next
 
+- Say how much to cut from a subtitle that is too fast and has no room
+  - Why: it has no automatic fix, so a person shortens it and wants to know by how much
+  - Status: Next
+
 - WebVTT
   - Why: step 1 of the plan
   - Status: Next
@@ -23,18 +27,10 @@ Next is in priority order. A finished item moves to `docs/backlog-done.md`.
   - Why: the plan's reference for reading; blank lines inside a text and odd numbering are where readers differ
   - Status: Next
 
-- Keep what a file has besides times and text, so that it can be written back
-  - Why: the plan says subtitles nobody edited come out exactly as they went in, but reading drops the numbers, the
-    positions after the times, the line endings, the byte order mark and the encoding. Everything in step 2 needs this
-  - Status: Next
-
-- Edit a subtitle's text and times, with undo, and download the file
-  - Why: step 2 of the plan, and what the README promises. The limits are checked again at each change
-  - Status: Next
-
-- Automatic fixes, one at a time and all the safe ones at once
-  - Why: step 2 of the plan, whose table says what each fix does. Safe is one that makes no new problem; say what was
-    changed and what was left
+- Download in the encoding the file came in
+  - Why: the plan says subtitles nobody edited come out exactly as they went in, but the download is always UTF-8 without
+    a byte order mark, also for a UTF-16 file or a Windows-1252 one (there the page says so), and mixed line endings
+    become one kind
   - Status: Next
 
 - The video's frame rate without finding the cuts
@@ -90,8 +86,8 @@ Next is in priority order. A finished item moves to `docs/backlog-done.md`.
   - Status: Next
 
 - More text checks, each one off until turned on in the rules
-  - Why: things a last check looks for that can be told without judging the wording: empty subtitles, tags not closed,
-    double spaces, characters that show a wrongly read encoding, the same text twice in a row, mixed dialogue dashes
+  - Why: things a last check looks for that can be told without judging the wording: tags not closed, double
+    spaces, characters that show a wrongly read encoding, the same text twice in a row, mixed dialogue dashes
   - Status: Next
 
 - Let the browser enforce that files stay on the device
@@ -100,8 +96,8 @@ Next is in priority order. A finished item moves to `docs/backlog-done.md`.
   - Status: Next
 
 - Run the checks in a worker
-  - Why: the plan says .NET runs in one, but it runs in the page itself. Measure a 2,000-subtitle file first: only worth
-    it if the page stalls, more likely once every edit checks again
+  - Why: the plan says .NET runs in one, but it runs in the page itself, which stands still meanwhile: an edit takes 0.5 s
+    in an episode of 1,000 subtitles and 700 cuts (docs/backlog-done.md)
   - Status: Next
 
 - The launch: a demo with a film, an installable page that works offline, a README with each limit's source

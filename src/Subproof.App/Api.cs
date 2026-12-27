@@ -23,12 +23,57 @@ public static partial class Api
         }
         catch (FormatException e)
         {
-            return Json(new CheckResponse(e.Message, [], []));
+            return Json(new CheckResponse(e.Message, [], [], []));
         }
 
-        var problems = Checks.Run(subtitles, Rules.Parse(rules), cuts);
-        return Json(new CheckResponse(null, [.. subtitles.Select(s => new SubtitleResponse(s.Start.TotalSeconds, s.End.TotalSeconds, s.Text))], problems));
+        var parsed = Rules.Parse(rules);
+        var problems = Checks.Run(subtitles, parsed, cuts);
+        return Json(new CheckResponse(null, [.. subtitles.Select(Response)], problems, [.. problems.Select(p => Fixes.For(subtitles, parsed, cuts, p) is Subtitle s ? Response(s) : null)]));
     }
+
+    /// <summary>The file's text with one subtitle changed; times are in seconds.</summary>
+    [JSExport]
+    public static string Edit(string text, int index, double start, double end, string words)
+    {
+        Subtitle[] subtitles = [.. SubRip.Parse(text)];
+        subtitles[index] = new Subtitle(TimeSpan.FromMilliseconds(Math.Round(start * 1000)), TimeSpan.FromMilliseconds(Math.Round(end * 1000)), words);
+        return SubRip.Update(text, subtitles);
+    }
+
+    /// <summary>Puts an empty subtitle in at a time, in seconds. Answers <see cref="EditResponse"/> as JSON, as do the next three.</summary>
+    [JSExport]
+    public static string Add(string text, string rules, double at) =>
+        Edits.Add(SubRip.Parse(text), Rules.Parse(rules), at) is var (place, subtitle)
+            ? Json(new EditResponse(SubRip.Replace(text, place, 0, [subtitle]), place, null))
+            : Json(new EditResponse(null, 0, "No room for a new subtitle there: the next one starts too soon."));
+
+    /// <summary>Splits a subtitle in two; <paramref name="caret"/> and <paramref name="at"/> are below 0 when there is none.</summary>
+    [JSExport]
+    public static string Split(string text, int index, string rules, [JSMarshalAs<JSType.Array<JSType.Number>>] double[] cuts, int caret, double at) =>
+        Edits.Split(SubRip.Parse(text)[index], Rules.Parse(rules), cuts, caret < 0 ? null : caret, at < 0 ? null : at) is var (first, second)
+            ? Json(new EditResponse(SubRip.Replace(text, index, 1, [first, second]), index, null))
+            : Json(new EditResponse(null, index, "It can't be split: it is one word, or too short."));
+
+    /// <summary>Merges a subtitle with the next one in the file.</summary>
+    [JSExport]
+    public static string Merge(string text, int index, string rules)
+    {
+        var subtitles = SubRip.Parse(text);
+        return Json(new EditResponse(SubRip.Replace(text, index, 2, [Edits.Merge(subtitles[index], subtitles[index + 1], Rules.Parse(rules))]), index, null));
+    }
+
+    /// <summary>Takes a subtitle out. The place answered is the one that follows it, or the last.</summary>
+    [JSExport]
+    public static string Remove(string text, int index)
+    {
+        string left = SubRip.Replace(text, index, 1, []);
+        return Json(new EditResponse(left, Math.Min(index, SubRip.Parse(left).Count - 1), null));
+    }
+
+    /// <summary>The file's text with every problem fixed that has a fix.</summary>
+    [JSExport]
+    public static string FixAll(string text, string rules, [JSMarshalAs<JSType.Array<JSType.Number>>] double[] cuts) =>
+        SubRip.Update(text, Fixes.All(SubRip.Parse(text), Rules.Parse(rules), cuts));
 
     /// <summary>Reads a rules file's text. Answers <see cref="RulesResponse"/> as JSON.</summary>
     [JSExport]
@@ -47,11 +92,21 @@ public static partial class Api
         return JsonSerializer.Serialize(response, ApiJson.Default.RulesResponse);
     }
 
+    private static SubtitleResponse Response(Subtitle s) => new(s.Start.TotalSeconds, s.End.TotalSeconds, s.Text);
+
+    private static string Json(EditResponse response) => JsonSerializer.Serialize(response, ApiJson.Default.EditResponse);
+
     private static string Json(CheckResponse response) => JsonSerializer.Serialize(response, ApiJson.Default.CheckResponse);
 }
 
-/// <summary>What a check answers: why the file couldn't be read, or its subtitles and their problems.</summary>
-internal sealed record CheckResponse(string? Error, IReadOnlyList<SubtitleResponse> Subtitles, IReadOnlyList<Problem> Problems);
+/// <summary>
+/// What a check answers: why the file couldn't be read, or its subtitles, their problems and for each
+/// problem its subtitle as fixed, or null.
+/// </summary>
+internal sealed record CheckResponse(string? Error, IReadOnlyList<SubtitleResponse> Subtitles, IReadOnlyList<Problem> Problems, IReadOnlyList<SubtitleResponse?> Fixes);
+
+/// <summary>A file changed: its text and the place to go on from, or why it couldn't be.</summary>
+internal sealed record EditResponse(string? Text, int Place, string? Error);
 
 /// <summary>A rules file read: why it couldn't be, or its text with every rule written out.</summary>
 internal sealed record RulesResponse(string? Error, string? Rules);
@@ -62,4 +117,5 @@ internal sealed record SubtitleResponse(double Start, double End, string Text);
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UseStringEnumConverter = true)]
 [JsonSerializable(typeof(RulesResponse))]
 [JsonSerializable(typeof(CheckResponse))]
+[JsonSerializable(typeof(EditResponse))]
 internal sealed partial class ApiJson : JsonSerializerContext;
