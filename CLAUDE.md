@@ -23,7 +23,8 @@ What it is to be, in which order, and the limits: docs/plan.md. The work: docs/b
 
 ## Layout
 
-- `src/Subproof.Core`: `Subtitle`, `SubRip` (reads .srt), `Checks` (`Run` gives the `Problem`s under `Limits`; the checks that
+- `src/Subproof.Core`: `Subtitle`, `SubRip` (reads .srt), `Rules` (the limits, and as a JSON file: docs/rules.md),
+  `Checks` (`Run` gives the `Problem`s under them; the checks that
   need no video).
 - `src/Subproof.App`: the page. `wwwroot/` (plain HTML, CSS and JavaScript) and `Api`, the .NET it calls on browser-wasm
   (published without the wasm-tools workload). Text from a file goes into the page as text, never as HTML.

@@ -54,15 +54,46 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
       await page.getByRole('button', { name: 'Too fast (1)' }).click();
       assert.equal(await problems.count(), 1);
 
-      // A limit changed is checked at once, and kept for the next visit.
+      // A rule changed is checked at once, and kept for the next visit.
       await page.click('summary');
       await page.fill('#maxCharactersPerSecond', '40');
       await summary.filter({ hasText: '4 problems' }).waitFor();
       await page.reload();
       assert.equal(await page.inputValue('#maxCharactersPerSecond'), '40');
+      assert.equal(await page.textContent('#rules-name'), 'starting rules, changed');
       await page.click('summary');
-      await page.getByRole('button', { name: 'Back to the starting limits' }).click();
+      await page.getByRole('button', { name: 'Back to the starting rules' }).click();
       await page.waitForFunction(() => document.getElementById('maxCharactersPerSecond').value === '17');
+
+      // A rules file: loaded, named, kept, changed, saved and refused.
+      const load = (name, text) => page.setInputFiles('#rules-file', { name, mimeType: 'application/json', buffer: Buffer.from(text) });
+      await page.click('#example');
+      await summary.filter({ hasText: '5 problems' }).waitFor();
+      await load('client.json', await readFile(path.join(__dirname, '../../docs/rules-example.json'), 'utf8'));
+      await page.locator('#rules-name', { hasText: /^Example client$/ }).waitFor();
+      await page.locator('#problems strong', { hasText: 'at most 15' }).first().waitFor();
+      assert.match(await page.textContent('#file-line'), /Rules: Example client\./);
+      if (shots) await page.screenshot({ path: path.join(shots, `rules-${width}.png`), fullPage: true });
+      await page.reload();
+      assert.equal(await page.textContent('#rules-name'), 'Example client');
+      assert.equal(await page.inputValue('#maxSeconds'), '');
+      await page.click('summary');
+      await page.fill('#maxLines', '');
+      assert.equal(await page.textContent('#rules-name'), 'Example client, changed');
+      const [saved] = await Promise.all([page.waitForEvent('download'), page.click('#save')]);
+      assert.equal(saved.suggestedFilename(), 'Example-client.rules.json');
+      const written = JSON.parse(await readFile(await saved.path(), 'utf8'));
+      assert.deepEqual([written.name, written.maxLines, written.maxLineLength, written.frameRate], ['Example client', null, 37, 24]);
+      await load('typo.json', '{ "maxLineLenght": 30 }');
+      await page.locator('#rules-error', { hasText: 'typo.json wasn\'t loaded. "maxLineLenght" isn\'t a rule' }).waitFor();
+      assert.equal(await page.inputValue('#maxLineLength'), '37');
+      await page.fill('#minSeconds', '9');
+      await page.fill('#maxSeconds', '8');
+      await page.click('#example');
+      await page.locator('#status.error', { hasText: 'the rules need a correction' }).waitFor();
+      await page.getByRole('button', { name: 'Back to the starting rules' }).click();
+      await page.locator('#rules-name', { hasText: /^starting rules$/ }).waitFor();
+      await summary.filter({ hasText: '5 problems' }).waitFor();
 
       await pick('good.srt', srt('Yes.'));
       await summary.filter({ hasText: 'No problems found' }).waitFor();

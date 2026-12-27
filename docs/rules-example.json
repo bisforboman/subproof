@@ -1,0 +1,9 @@
+{
+  // An example, not anyone's real rules.
+  "name": "Example client",
+  "source": "Their delivery guide, version 3, page 12",
+  "maxCharactersPerSecond": 15,
+  "maxLineLength": 37,
+  "maxSeconds": null,
+  "frameRate": 24
+}

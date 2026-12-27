@@ -21,19 +21,28 @@
       <button type="button" id="example" class="quiet">Try an example</button>
     </div>
 
-    <details id="limits">
-      <summary>Limits</summary>
+    <details id="rules">
+      <summary>Rules: <span id="rules-name"></span></summary>
+      <p class="note">The numbers are starting points, not a standard: use your client's. Leave a field empty to turn that check off.</p>
+      <div class="buttons">
+        <button type="button" id="load" class="quiet">Load a rules file</button>
+        <button type="button" id="save" class="quiet">Save as a file</button>
+        <input type="file" id="rules-file" accept=".json,application/json" aria-label="Rules file" hidden>
+      </div>
+      <p id="rules-error" role="alert"></p>
       <form id="form">
-        <label>Characters per second, at most <input type="number" id="maxCharactersPerSecond" min="1" max="100" step="0.5" value="17" required></label>
-        <label>Characters per line, at most <input type="number" id="maxLineLength" min="1" max="200" step="1" value="42" required></label>
-        <label>Lines, at most <input type="number" id="maxLines" min="1" max="10" step="1" value="2" required></label>
-        <label>Seconds on screen, at least <input type="number" id="minSeconds" min="0" max="60" step="any" value="0.833" required></label>
-        <label>Seconds on screen, at most <input type="number" id="maxSeconds" min="0.1" max="60" step="any" value="7" required></label>
-        <label>Frames between subtitles, at least <input type="number" id="minGapFrames" min="0" max="100" step="1" value="2" required></label>
-        <label>Frames per second in the video <input type="number" id="frameRate" min="1" max="240" step="any" value="25" required></label>
-        <button type="reset" class="quiet">Back to the starting limits</button>
+        <label>Name <input type="text" id="name" maxlength="200" placeholder="A client or broadcaster"></label>
+        <label>Where the numbers come from <input type="text" id="source" maxlength="500" placeholder="A link or a document"></label>
+        <label>Characters per second, at most <input type="number" id="maxCharactersPerSecond" min="0.1" step="any" value="17"></label>
+        <label>Characters per line, at most <input type="number" id="maxLineLength" min="1" step="1" value="42"></label>
+        <label>Lines, at most <input type="number" id="maxLines" min="1" step="1" value="2"></label>
+        <label>Seconds on screen, at least <input type="number" id="minSeconds" min="0.001" step="any" value="0.833"></label>
+        <label>Seconds on screen, at most <input type="number" id="maxSeconds" min="0.001" step="any" value="7"></label>
+        <label>Frames between subtitles, at least <input type="number" id="minGapFrames" min="0" step="1" value="2"></label>
+        <label>Frames per second in the video <input type="number" id="frameRate" min="0.1" step="any" value="25" required></label>
+        <button type="reset" class="quiet">Back to the starting rules</button>
       </form>
-      <p class="note">Starting points, not a standard: broadcasters and platforms each have their own. Use your client's.</p>
+      <p class="note"><a href="https://github.com/bisforboman/subproof/blob/main/docs/rules.md">What a rules file looks like</a></p>
     </details>
 
     <p id="status" role="status"></p>

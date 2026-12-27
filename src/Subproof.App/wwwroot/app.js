@@ -3,7 +3,8 @@
 import { example } from './example.js';
 
 const $ = id => document.getElementById(id);
-const FIELDS = ['maxCharactersPerSecond', 'maxLineLength', 'maxLines', 'minSeconds', 'maxSeconds', 'minGapFrames', 'frameRate'];
+const WORDS = ['name', 'source'];
+const FIELDS = [...WORDS, 'maxCharactersPerSecond', 'maxLineLength', 'maxLines', 'minSeconds', 'maxSeconds', 'minGapFrames', 'frameRate'];
 const KEPT = 'subproof.limits';
 
 // A value just past its limit must not be rounded back onto it: up when it is over, down when it is under.
@@ -60,8 +61,10 @@ async function check() {
   $('status').textContent = 'Checking…';
   let answer;
   try {
-    const limits = Object.fromEntries(FIELDS.map(f => [f, Number($(f).value)]));
-    answer = JSON.parse((await api).Check(file.text, JSON.stringify(limits)));
+    const rules = await readRules();
+    if (mine !== turn) return;
+    if (!rules) return fail('Not checked: the rules need a correction.');
+    answer = JSON.parse((await api).Check(file.text, rules));
   } catch {
     if (mine === turn) fail('The check failed. Reload the page to try again.');
     return;
@@ -82,7 +85,7 @@ function show() {
   $('result').hidden = false;
   $('summary').className = problems.length ? '' : 'good';
   $('summary').textContent = problems.length ? count(problems.length, 'problem') : 'No problems found';
-  $('file-line').textContent = `${file.name}, ${count(subtitles.length, 'subtitle')}. ${file.note}`;
+  $('file-line').textContent = `${file.name}, ${count(subtitles.length, 'subtitle')}. Rules: ${$('rules-name').textContent}. ${file.note}`;
 
   const totals = new Map();
   for (const p of problems) totals.set(kindOf(p), (totals.get(kindOf(p)) ?? 0) + 1);
@@ -135,8 +138,16 @@ async function open(picked) {
   await check();
 }
 
+// Files dropped or picked: rules (.json) first, so that subtitles with them are checked under them.
+async function take(files) {
+  const all = [...files], json = f => /\.json$/i.test(f.name);
+  const rules = all.find(json), subtitles = all.find(f => !json(f));
+  if (rules) await openRules(rules);
+  if (subtitles) await open(subtitles);
+}
+
 $('file').onchange = () => {
-  open($('file').files[0]);
+  take($('file').files);
   $('file').value = '';   // so that the same file, edited, can be picked again
 };
 $('example').onclick = () => {
@@ -155,21 +166,87 @@ addEventListener('drop', e => {
   e.preventDefault();
   depth = 0;
   document.body.classList.remove('dragging');
-  open(e.dataTransfer.files[0]);
+  take(e.dataTransfer.files);
 });
 
-// The limits are kept in this browser. Storage may be off; the page works without it.
+// The rules: the form's fields are the ones in force, kept in this browser. `loaded` is the file they came from, to say
+// when they have been changed since; without one they are compared with the starting rules, the fields' own defaults.
+const STARTING = Object.fromEntries(FIELDS.map(f => [f, $(f).defaultValue]));
+const fields = () => Object.fromEntries(FIELDS.map(f => [f, $(f).value.trim()]));
+const fill = values => { for (const f of FIELDS) $(f).value = values[f] ?? ''; };
+let loaded = null;
+
+function nameRules() {
+  const now = fields(), from = loaded ?? STARTING;
+  const changed = FIELDS.some(f => f !== 'name' && f !== 'source' && now[f] !== from[f]);
+  $('rules-name').textContent = (now.name || (loaded ? 'unnamed' : 'starting rules')) + (changed ? ', changed' : '');
+}
+
+// The fields as a rules file's text (docs/rules.md): an empty field is a check turned off.
+function rulesText() {
+  const now = fields();
+  return JSON.stringify(Object.fromEntries(FIELDS
+    .filter(f => now[f] || !WORDS.includes(f))
+    .map(f => [f, WORDS.includes(f) ? now[f] : now[f] === '' ? null : Number(now[f])])));
+}
+
+// The rules in force as a file's text, or null, saying what is wrong with them.
+async function readRules(text = rulesText(), from = '') {
+  const answer = JSON.parse((await api).ReadRules(text));
+  $('rules-error').textContent = answer.error ? from + answer.error : '';
+  if (answer.error) $('rules').open = true;
+  return answer.rules;
+}
+
+async function rulesChanged() {
+  nameRules();
+  if (!$('form').checkValidity()) return;
+  try {
+    localStorage.setItem(KEPT, JSON.stringify({ ...fields(), loaded }));
+  } catch { /* not kept */ }
+  await check();
+}
+
+async function openRules(picked) {
+  if (picked.size > 1e6) {
+    $('rules').open = true;
+    $('rules-error').textContent = `${picked.name} is too large to be a rules file.`;
+    return;
+  }
+  const rules = await readRules(await picked.text(), `${picked.name} wasn't loaded. `);
+  if (!rules) return;
+  const values = JSON.parse(rules);
+  fill(Object.fromEntries(FIELDS.map(f => [f, values[f] == null ? '' : String(values[f])])));
+  loaded = fields();
+  await rulesChanged();
+}
+
 try {
   const kept = JSON.parse(localStorage.getItem(KEPT) ?? '{}');
   for (const f of FIELDS) if (typeof kept[f] === 'string') $(f).value = kept[f];
-} catch { /* the starting limits, then */ }
-const changed = () => {
-  if (!$('form').checkValidity()) return;
-  try {
-    localStorage.setItem(KEPT, JSON.stringify(Object.fromEntries(FIELDS.map(f => [f, $(f).value]))));
-  } catch { /* not kept */ }
-  check();
-};
-$('form').oninput = changed;
+  if (kept.loaded && FIELDS.every(f => typeof kept.loaded[f] === 'string')) loaded = kept.loaded;
+} catch { /* the starting rules, then */ }
+nameRules();
+
+$('form').oninput = rulesChanged;
 $('form').onsubmit = e => e.preventDefault();
-$('form').onreset = () => setTimeout(changed);   // after the fields are back
+$('form').onreset = () => setTimeout(() => {   // after the fields are back
+  loaded = null;
+  rulesChanged();
+});
+$('load').onclick = () => $('rules-file').click();
+$('rules-file').onchange = async () => {
+  const [picked] = $('rules-file').files;
+  $('rules-file').value = '';
+  if (picked) await openRules(picked);
+};
+$('save').onclick = async () => {
+  if (!$('form').reportValidity()) return;
+  const text = await readRules();
+  if (!text) return;
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  link.download = `${$('name').value.trim().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'subproof'}.rules.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+};

@@ -14,17 +14,17 @@ public static partial class Checks
     private const double Epsilon = 1e-9;
 
     /// <summary>Every problem, by the subtitles' order in the list. The list needn't be in order of time.</summary>
-    public static IReadOnlyList<Problem> Run(IReadOnlyList<Subtitle> subtitles, Limits limits)
+    public static IReadOnlyList<Problem> Run(IReadOnlyList<Subtitle> subtitles, Rules rules)
     {
         ArgumentNullException.ThrowIfNull(subtitles);
-        ArgumentNullException.ThrowIfNull(limits);
-        if (!(limits.FrameRate > 0) || !double.IsFinite(limits.FrameRate))
-            throw new ArgumentOutOfRangeException(nameof(limits), limits.FrameRate, "The frame rate must be above 0.");
+        ArgumentNullException.ThrowIfNull(rules);
+        if (!(rules.FrameRate > 0) || !double.IsFinite(rules.FrameRate))
+            throw new ArgumentOutOfRangeException(nameof(rules), rules.FrameRate, "The frame rate must be above 0.");
 
         var problems = new List<Problem>();
         for (int i = 0; i < subtitles.Count; i++)
-            CheckOne(subtitles[i], i, limits, problems);
-        CheckNeighbours(subtitles, limits, problems);
+            CheckOne(subtitles[i], i, rules, problems);
+        CheckNeighbours(subtitles, rules, problems);
         return [.. problems.OrderBy(p => p.Index)];
     }
 
@@ -38,7 +38,7 @@ public static partial class Checks
         return [.. Tags().Replace(text, "").Split('\n').Select(line => new StringInfo(line.Trim()).LengthInTextElements)];
     }
 
-    private static void CheckOne(Subtitle subtitle, int index, Limits limits, List<Problem> problems)
+    private static void CheckOne(Subtitle subtitle, int index, Rules rules, List<Problem> problems)
     {
         double seconds = (subtitle.End - subtitle.Start).TotalSeconds;
         var lines = LineLengths(subtitle.Text);
@@ -50,24 +50,24 @@ public static partial class Checks
         }
         else
         {
-            if (characters > (limits.MaxCharactersPerSecond * (seconds + Rounding)) + Epsilon)
-                problems.Add(new Problem(ProblemKind.TooFast, index, characters / seconds, limits.MaxCharactersPerSecond));
-            if (seconds + Rounding < limits.MinSeconds - Epsilon)
-                problems.Add(new Problem(ProblemKind.TooShort, index, seconds, limits.MinSeconds));
-            if (seconds - Rounding > limits.MaxSeconds + Epsilon)
-                problems.Add(new Problem(ProblemKind.TooLong, index, seconds, limits.MaxSeconds));
+            if (rules.MaxCharactersPerSecond is double speed && characters > (speed * (seconds + Rounding)) + Epsilon)
+                problems.Add(new Problem(ProblemKind.TooFast, index, characters / seconds, speed));
+            if (rules.MinSeconds is double shortest && seconds + Rounding < shortest - Epsilon)
+                problems.Add(new Problem(ProblemKind.TooShort, index, seconds, shortest));
+            if (rules.MaxSeconds is double longest && seconds - Rounding > longest + Epsilon)
+                problems.Add(new Problem(ProblemKind.TooLong, index, seconds, longest));
         }
 
-        if (lines.Max() > limits.MaxLineLength)
-            problems.Add(new Problem(ProblemKind.LineTooLong, index, lines.Max(), limits.MaxLineLength));
-        if (lines.Count > limits.MaxLines)
-            problems.Add(new Problem(ProblemKind.TooManyLines, index, lines.Count, limits.MaxLines));
+        if (rules.MaxLineLength is int length && lines.Max() > length)
+            problems.Add(new Problem(ProblemKind.LineTooLong, index, lines.Max(), length));
+        if (rules.MaxLines is int most && lines.Count > most)
+            problems.Add(new Problem(ProblemKind.TooManyLines, index, lines.Count, most));
     }
 
     // Each subtitle against the one before it that stays longest, so one that covers several is found with each of them.
-    private static void CheckNeighbours(IReadOnlyList<Subtitle> subtitles, Limits limits, List<Problem> problems)
+    private static void CheckNeighbours(IReadOnlyList<Subtitle> subtitles, Rules rules, List<Problem> problems)
     {
-        double minGap = limits.MinGapFrames / limits.FrameRate;
+        int minGap = rules.MinGapFrames ?? 0;
         int? before = null;
         foreach (int i in Enumerable.Range(0, subtitles.Count).Where(i => subtitles[i].End > subtitles[i].Start).OrderBy(i => subtitles[i].Start))
         {
@@ -76,8 +76,8 @@ public static partial class Checks
                 double gap = (subtitles[i].Start - subtitles[b].End).TotalSeconds;
                 if (gap < 0)
                     problems.Add(new Problem(ProblemKind.Overlap, b, -gap, 0, i));
-                else if (gap + Rounding < minGap - Epsilon)
-                    problems.Add(new Problem(ProblemKind.GapTooSmall, b, gap * limits.FrameRate, limits.MinGapFrames, i));
+                else if (gap + Rounding < (minGap / rules.FrameRate) - Epsilon)
+                    problems.Add(new Problem(ProblemKind.GapTooSmall, b, gap * rules.FrameRate, minGap, i));
             }
 
             if (before is not int longest || subtitles[i].End > subtitles[longest].End)

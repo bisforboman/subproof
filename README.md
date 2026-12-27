@@ -8,7 +8,8 @@ It checks the subtitles only: their timing and layout, against the text and the 
 in place and to find the cuts; its picture and sound aren't checked.
 
 **Status: early.** The page reads SubRip (.srt) files and lists what breaks the limits: reading speed, line length and
-count, time on screen, overlaps and gaps. It doesn't take a video or fix anything yet. [The plan](docs/plan.md), [the backlog](docs/backlog.md), and a working
+count, time on screen, overlaps and gaps. The limits can be changed, and
+loaded from and saved to [a rules file](docs/rules.md). It doesn't take a video or fix anything yet. [The plan](docs/plan.md), [the backlog](docs/backlog.md), and a working
 [mockup of the page](docs/mockups/2026-12-27-first-page.html) (download it and open it in a browser).
 
 ## Building
