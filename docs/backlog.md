@@ -110,16 +110,6 @@ Next is in priority order. A finished item moves to `docs/backlog-done.md`.
 
 ## Waiting
 
-- A command-line program for checking many files
-  - Why: a post house checks a whole season, or each delivery automatically. `Subproof.Core` has no browser code, so it is
-    mostly a small program around it; but it isn't in the plan
-  - Status: Waiting on the owner: is it part of Subproof?
-
-- Two languages side by side
-  - Why: a translation is checked against its original: missing subtitles and times that differ. Translating isn't in the
-    first version, comparing isn't mentioned
-  - Status: Waiting on the owner: in the plan or not?
-
 - Protect `main`
   - Why: changes should need a pull request and a green `build`. Settings, Rules, Rulesets, New ruleset, Import a ruleset:
     `.github/rulesets/protect-main.json`. Then General: allow auto-merge, automatically delete head branches; and
@@ -133,3 +123,17 @@ Next is in priority order. A finished item moves to `docs/backlog-done.md`.
 - Domains and trademarks for the name
   - Why: only the package registries were checked (docs/decisions/2026-12-27-name-subproof.md)
   - Status: Waiting on the owner
+
+## Suggestions
+
+Not in the plan, and not decided on.
+
+- A command-line program for checking many files
+  - Why: a post house checks a whole season, or each delivery automatically. `Subproof.Core` has no browser code, so it is
+    mostly a small program around it; but it isn't in the plan
+  - Status: Suggestion
+
+- Two languages side by side
+  - Why: a translation is checked against its original: missing subtitles and times that differ. Translating isn't in the
+    first version, comparing isn't mentioned
+  - Status: Suggestion
