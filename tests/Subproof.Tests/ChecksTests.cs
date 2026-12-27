@@ -107,11 +107,42 @@ public class ChecksTests
     public void Other_rules_are_followed() =>
         Assert.Equal([ProblemKind.TooFast], Checks.Run([At(0, 2000, Letters(34))], Starting with { MaxCharactersPerSecond = 13 }).Select(p => p.Kind));
 
+    // A frame at 25 a second is 40 ms; the cut is at 2 s.
+    [Theory]
+    [InlineData(1000, 2000)]
+    [InlineData(1000, 2019)]
+    [InlineData(1000, 2520)]
+    [InlineData(2000, 3000)]
+    [InlineData(1981, 3000)]
+    [InlineData(1480, 3000)]
+    public void Ending_or_starting_on_a_cut_or_well_across_it_passes(int start, int end) =>
+        Assert.Empty(Checks.Run([At(start, end)], Starting, [2]));
+
+    [Theory]
+    [InlineData(2040, 1)]
+    [InlineData(2480, 12)]
+    public void Ending_just_after_a_cut_hangs_over_it(int end, double frames)
+    {
+        var problem = Assert.Single(Checks.Run([At(1000, end)], Starting, [0.5, 2, 5]));
+        Assert.Equal((ProblemKind.HangsOverCut, 0, 2.0), (problem.Kind, problem.Index, problem.Cut));
+        Assert.Equal(frames, problem.Value, 6);
+    }
+
+    [Theory]
+    [InlineData(1960, 1)]
+    [InlineData(1520, 12)]
+    public void Starting_just_before_a_cut_is_too_early(int start, double frames)
+    {
+        var problem = Assert.Single(Checks.Run([At(start, 3000)], Starting, [2]));
+        Assert.Equal((ProblemKind.StartsBeforeCut, 0, 2.0), (problem.Kind, problem.Index, problem.Cut));
+        Assert.Equal(frames, problem.Value, 6);
+    }
+
     [Fact]
     public void What_is_turned_off_is_not_checked_but_impossible_times_are()
     {
-        var off = new Rules { MaxCharactersPerSecond = null, MaxLineLength = null, MaxLines = null, MinSeconds = null, MaxSeconds = null, MinGapFrames = null };
-        Assert.Empty(Checks.Run([At(0, 100, Letters(50) + "\nb\nc"), At(100, 9000)], off));
+        var off = new Rules { MaxCharactersPerSecond = null, MaxLineLength = null, MaxLines = null, MinSeconds = null, MaxSeconds = null, MinGapFrames = null, CutFrames = null };
+        Assert.Empty(Checks.Run([At(0, 100, Letters(50) + "\nb\nc"), At(100, 9000)], off, [0.12]));
         Assert.Equal([ProblemKind.Overlap, ProblemKind.EndsBeforeItStarts], Checks.Run([At(0, 200), At(100, 300), At(500, 400)], off).Select(p => p.Kind));
     }
 

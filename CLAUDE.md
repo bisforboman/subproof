@@ -24,10 +24,13 @@ What it is to be, in which order, and the limits: docs/plan.md. The work: docs/b
 ## Layout
 
 - `src/Subproof.Core`: `Subtitle`, `SubRip` (reads .srt), `Rules` (the limits, and as a JSON file: docs/rules.md),
-  `Checks` (`Run` gives the `Problem`s under them; the checks that
-  need no video).
+  `Checks` (`Run` gives the `Problem`s under them; the cuts
+  are given to it).
 - `src/Subproof.App`: the page. `wwwroot/` (plain HTML, CSS and JavaScript) and `Api`, the .NET it calls on browser-wasm
   (published without the wasm-tools workload). Text from a file goes into the page as text, never as HTML.
+  `player.js` (the video, the subtitles as its text track), `timeline.js` (canvas), `sound.js` (the waveform; an MP4's AAC
+  read on its own), `cuts.js` (shotdetector-web's live worker finds the cuts: its messages are that project's internals,
+  so page-check, which runs it, is what tells when they change).
 - `tests/Subproof.Tests`: xunit.
 - `tools/page-check`: the published page in Chrome (`dotnet publish src/Subproof.App -c Release -o out/publish`, `npm ci
   --prefix tools/page-check`, `node tools/page-check/check.cjs out/publish/wwwroot [screenshots' folder]`; `CHROME` names

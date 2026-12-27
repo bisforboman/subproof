@@ -10,11 +10,11 @@ namespace Subproof.App;
 public static partial class Api
 {
     /// <summary>
-    /// Reads and checks a SubRip file's text under the rules (a rules file's text, which must be a valid one). Answers
-    /// <see cref="CheckResponse"/> as JSON; times are in seconds.
+    /// Reads and checks a SubRip file's text under the rules (a rules file's text, which must be a valid one) and against
+    /// the cuts, in seconds. Answers <see cref="CheckResponse"/> as JSON; times are in seconds.
     /// </summary>
     [JSExport]
-    public static string Check(string text, string rules)
+    public static string Check(string text, string rules, [JSMarshalAs<JSType.Array<JSType.Number>>] double[] cuts)
     {
         IReadOnlyList<Subtitle> subtitles;
         try
@@ -26,7 +26,7 @@ public static partial class Api
             return Json(new CheckResponse(e.Message, [], []));
         }
 
-        var problems = Checks.Run(subtitles, Rules.Parse(rules));
+        var problems = Checks.Run(subtitles, Rules.Parse(rules), cuts);
         return Json(new CheckResponse(null, [.. subtitles.Select(s => new SubtitleResponse(s.Start.TotalSeconds, s.End.TotalSeconds, s.Text))], problems));
     }
 

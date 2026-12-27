@@ -12,12 +12,14 @@ Next is in priority order. A finished item moves to `docs/backlog-done.md`.
   - Why: the plan's reference for reading; blank lines inside a text and odd numbering are where readers differ
   - Status: Next
 
-- Measure how long shotdetector-web takes to find the cuts in a 45-minute video
-  - Why: decides whether finding cuts in the browser is realistic for an episode
+- Subtitles after the video's end
+  - Why: with the video added, its length is known
   - Status: Next
 
-- Subtitles after the video's end, and its frame rate
-  - Why: with the video added, both could be read from it instead of asked for
+- Find the cuts faster, and from a version of the finder that can't change under this page
+  - Why: 45 minutes takes about 20 min at 640x360 and hours at 1920x1080, on one worker; shotdetector-web's own page
+    splits a video across several. And its live worker's messages are its internals: page-check finds out when they
+    change, but only then. Its npm package, once published, has the API for both but the splitting
   - Status: Next
 
 - Read the style guides in full and give each limit its source
@@ -26,20 +28,11 @@ Next is in priority order. A finished item moves to `docs/backlog-done.md`.
 
 ## Waiting
 
-- Turn on GitHub Pages
-  - Why: ci.yml deploys the page from `main` once it is on; until then its deploy job is skipped. Settings, Pages, Source:
-    GitHub Actions, then run CI again
-  - Status: Waiting on the owner (repository settings)
-
 - Protect `main`
   - Why: changes should need a pull request and a green `build`. Settings, Rules, Rulesets, New ruleset, Import a ruleset:
     `.github/rulesets/protect-main.json`. Then General: allow auto-merge, automatically delete head branches; and
     Advanced Security: Dependabot alerts and security updates. Then say so in CLAUDE.md
   - Status: Waiting on the owner, who put it off on 2026-12-27 until at a computer
-
-- Import a cut list first, or find the cuts in the first release?
-  - Why: importing one (shotdetector-web exports them) gets the release out sooner, at an extra step for the user
-  - Status: Waiting on the owner
 
 - Swedish limits as a preset from the start, or later?
   - Why: depends on who the first users are; needs the Swedish guidelines read

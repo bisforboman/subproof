@@ -29,8 +29,11 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
 (async () => {
   await new Promise(done => server.listen(0, '127.0.0.1', done));
   const folder = await mkdtemp(path.join(tmpdir(), 'subproof-'));
-  const film = path.join(folder, 'film.webm');
-  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=10:duration=40', '-c:v', 'libvpx', '-g', '10', '-deadline', 'realtime', '-b:v', '300k', film]);
+  const film = path.join(folder, 'film.mp4'), wav = path.join(folder, 'sound.wav');
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=0x7a2030:s=320x180:r=25:d=6.4', '-f', 'lavfi', '-i', 'color=0x204a7a:s=320x180:r=25:d=26.96', '-f', 'lavfi', '-i', 'color=0x2f6a3a:s=320x180:r=25:d=6.64',
+    // A tone from the first to the third second of every four; cuts at 6.4 and 33.36 s.
+    '-f', 'lavfi', '-i', 'sine=f=440:d=40', '-filter_complex', "[0][1][2]concat=n=3[v];[3]volume='between(mod(t,4),1,3)':eval=frame,asplit[a][b]",
+    '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '25', '-pix_fmt', 'yuv420p', '-c:a', 'aac', film, '-map', '[b]', wav]);
   const url = `http://127.0.0.1:${server.address().port}/subproof/`;
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' });
   try {
@@ -39,7 +42,7 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
       const errors = [];
       page.on('pageerror', e => errors.push(e.message));
       page.on('response', r => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
-      page.on('request', r => { if (!r.url().startsWith(url) && !/^(data|blob):/.test(r.url())) errors.push(`left the page: ${r.url()}`); });
+      page.on('request', r => { if (!r.url().startsWith(url) && !r.url().startsWith('https://bisforboman.github.io/shotdetector-web/') && !/^(data|blob):/.test(r.url())) errors.push(`left the page: ${r.url()}`); });
       const summary = page.locator('#summary'), problems = page.locator('#problems strong');
       const pick = async (name, buffer) => page.setInputFiles('#file', { name, mimeType: 'application/x-subrip', buffer });
 
@@ -111,13 +114,64 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
       };
       assert.equal(await page.locator('#problems button').count(), 0);
       await page.setInputFiles('#video-file', film);
-      await page.locator('#video-name', { hasText: 'film.webm' }).waitFor();
+      await page.locator('#video-name', { hasText: 'film.mp4' }).waitFor();
       await jump(5, ['My grandmother kept it under\nthe third step for forty years.']);
       if (shots) await page.locator('#player').screenshot({ path: path.join(shots, `video-${width}.png`) });
       await jump(3, ['Did you bring the key?', 'I thought you had it.']);
       await jump(9, ["<i>That's not the wind.</i>"]);
       if (shots) await page.screenshot({ path: path.join(shots, `player-${width}.png`) });
       assert.equal(await page.locator('#player').evaluate(e => e.getBoundingClientRect().top >= -1), true, 'the video is out of sight');
+
+      // The sound: an MP4's own track and another file whole give the same, loud where the tone is.
+      const levels = await (async () => {
+        await page.evaluate(() => { const i = document.createElement('input'); i.type = 'file'; i.id = 'probe'; i.multiple = true; document.body.append(i); });
+        await page.setInputFiles('#probe', [film, wav]);
+        return page.evaluate(async () => {
+          const { readSound } = await import('./sound.js');
+          const files = [...document.getElementById('probe').files];
+          document.getElementById('probe').remove();
+          return Promise.all(files.map(async f => {
+            const { peaks, whole } = await readSound(f, { signal: new AbortController().signal, onProgress() {} });
+            const at = t => Math.max(...peaks.slice(t * 100 - 5, t * 100 + 5)) > 0.02;
+            return { whole, seconds: Math.round(peaks.length / 100), loud: [0.5, 1.1, 2, 2.9, 3.1, 5.1, 6.9, 7.1, 37.1, 39.1].map(at) };
+          }));
+        });
+      })();
+      const loud = [false, true, true, true, false, true, true, false, true, false];
+      assert.deepEqual(levels, [{ whole: false, seconds: 40, loud }, { whole: true, seconds: 40, loud }]);
+      await page.waitForFunction(() => document.getElementById('sound-note').textContent === '');
+
+      // The timeline: a tap a quarter from its left edge goes 5 s back at the 20 s it starts with, a drag moves through.
+      await jump(9, ["<i>That's not the wind.</i>"]);
+      const time = () => page.evaluate(() => document.getElementById('video').currentTime), box = await page.locator('#timeline').boundingBox();
+      const near = (want, what) => page.waitForFunction(w => !document.getElementById('video').seeking && Math.abs(document.getElementById('video').currentTime - w) < 0.2, want, { timeout: 5000 })
+        .catch(async () => assert.fail(`${what}: at ${await time()}, not ${want}`));
+      await page.mouse.click(box.x + box.width / 4, box.y + 60);
+      await near(28.25, 'a tap');
+      await page.mouse.move(box.x + box.width / 2, box.y + 60);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 4, box.y + 60, { steps: 5 });
+      await page.mouse.up();
+      await near(33.25, 'a drag');
+
+      // The cuts, found by shotdetector-web's live worker: this is also the check that it still answers as it did.
+      await page.click('#find-cuts');
+      await page.locator('#cuts-note', { hasText: '2 cuts found.' }).waitFor({ timeout: 60000 });
+      await summary.filter({ hasText: '7 problems' }).waitFor();
+      assert.deepEqual((await problems.allTextContents()).filter(t => /cut/.test(t)), ['Hangs over a cut by 6 frames', 'Starts 4 frames before a cut']);
+      assert.match(await page.textContent('#file-line'), /2 cuts\. 25 frames per second, from the video\./);
+      if (shots) {
+        await jump(2, ['Then we have\ntwenty minutes.']);
+        await page.screenshot({ path: path.join(shots, `cuts-${width}.png`) });
+      }
+      const [list] = await Promise.all([page.waitForEvent('download'), page.click('#save-cuts')]);
+      assert.equal(list.suggestedFilename(), 'film.shotchanges');
+      assert.equal(await readFile(await list.path(), 'utf8'), '6.400\n33.360\n');
+      await page.getByRole('button', { name: 'Not a cut' }).first().click();
+      await summary.filter({ hasText: '6 problems' }).waitFor();
+      await page.setInputFiles('#file', { name: 'film.shotchanges', mimeType: 'text/plain', buffer: Buffer.from('6.400\n00:00:33.360\n') });
+      await summary.filter({ hasText: '7 problems' }).waitFor();
+
       await pick('tags.srt', srt('{\\an8}<font color="red">2 < 3 &amp; <b>5</b></font> <img>'));
       await page.waitForFunction(() => document.getElementById('video').textTracks[0].cues.length === 1);
       assert.deepEqual(await page.evaluate(() => { const c = document.getElementById('video').textTracks[0].cues[0]; return [c.text, c.line]; }), ['2 &lt; 3 &amp;amp; <b>5</b> &lt;img&gt;', 0]);

@@ -16,7 +16,7 @@
   </header>
   <main>
     <div id="drop">
-      <input type="file" id="file" accept=".srt,application/x-subrip">
+      <input type="file" id="file" accept=".srt,.json,.shotchanges,application/x-subrip">
       <label for="file"><strong>Choose an SRT file</strong><span>or drop it anywhere on the page, with its video if you like</span></label>
       <div class="buttons">
         <button type="button" id="add-video" class="quiet">Add the video</button>
@@ -43,6 +43,7 @@
         <label>Seconds on screen, at least <input type="number" id="minSeconds" min="0.001" step="any" value="0.833"></label>
         <label>Seconds on screen, at most <input type="number" id="maxSeconds" min="0.001" step="any" value="7"></label>
         <label>Frames between subtitles, at least <input type="number" id="minGapFrames" min="0" step="1" value="2"></label>
+        <label>Frames past a cut that are a slip, up to <input type="number" id="cutFrames" min="1" step="1" value="12"></label>
         <label>Frames per second in the video <input type="number" id="frameRate" min="0.1" step="any" value="25" required></label>
         <button type="reset" class="quiet">Back to the starting rules</button>
       </form>
@@ -53,8 +54,20 @@
     <p id="video-error" role="alert"></p>
     <section id="player" aria-label="Video" hidden>
       <video id="video" controls playsinline preload="auto"></video>
-      <p class="note"><span id="video-name"></span> <button type="button" id="remove-video" class="link">Remove</button></p>
+      <canvas id="timeline" tabindex="0" role="slider" aria-label="Timeline" aria-valuemin="0"></canvas>
     </section>
+    <div id="tools" hidden>
+      <div class="buttons">
+        <button type="button" id="closer" class="quiet" aria-label="Zoom in on the timeline">+</button>
+        <button type="button" id="wider" class="quiet" aria-label="Zoom out on the timeline">−</button>
+        <button type="button" id="find-cuts">Find the cuts</button>
+        <button type="button" id="stop-cuts" class="quiet" hidden>Stop</button>
+        <button type="button" id="save-cuts" class="quiet" hidden>Save the cuts</button>
+      </div>
+      <p id="cuts-note" class="note" role="status"></p>
+      <p id="sound-note" class="note"></p>
+      <p class="note"><span id="video-name"></span> <button type="button" id="remove-video" class="link">Remove</button></p>
+    </div>
     <section id="result" hidden>
       <h2 id="summary"></h2>
       <p id="file-line" class="note"></p>
@@ -62,7 +75,8 @@
       <ol id="problems"></ol>
     </section>
   </main>
-  <footer><p class="note">Early version. It reads SRT and checks the text and times. The video is shown, not checked.
+  <footer><p class="note">Early version. It reads SRT and checks the text and times. The cuts are found by
+    <a href="https://bisforboman.github.io/shotdetector-web/">shotdetector-web</a>, in your browser too.
     <a href="https://github.com/bisforboman/subproof">Source and plan</a></p></footer>
 </body>
 </html>

@@ -10,7 +10,11 @@ in place and to find the cuts; its picture and sound aren't checked.
 **Status: early.** The page reads SubRip (.srt) files and lists what breaks the limits: reading speed, line length and
 count, time on screen, overlaps and gaps. The limits can be changed, and
 loaded from and saved to [a rules file](docs/rules.md). With the video
-added, a problem is shown in it. It doesn't find the cuts or fix anything yet. [The plan](docs/plan.md), [the backlog](docs/backlog.md), and a working
+added, a problem is shown in it. A timeline under it
+has the sound's waveform and the cuts, and subtitles that slip over a cut are found. It doesn't fix anything yet.
+
+The cuts are found by [shotdetector-web](https://github.com/bisforboman/shotdetector-web), loaded from its live page when
+asked for; the video is read in the browser and never sent. [The plan](docs/plan.md), [the backlog](docs/backlog.md), and a working
 [mockup of the page](docs/mockups/2026-12-27-first-page.html) (download it and open it in a browser).
 
 ## Building

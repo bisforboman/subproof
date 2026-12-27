@@ -2,10 +2,13 @@
 // in as text, never as HTML.
 import { example } from './example.js';
 import { player } from './player.js';
+import { findCuts, parseCuts, writeCuts } from './cuts.js';
+import { readSound } from './sound.js';
+import { timeline } from './timeline.js';
 
 const $ = id => document.getElementById(id);
 const WORDS = ['name', 'source'];
-const FIELDS = [...WORDS, 'maxCharactersPerSecond', 'maxLineLength', 'maxLines', 'minSeconds', 'maxSeconds', 'minGapFrames', 'frameRate'];
+const FIELDS = [...WORDS, 'maxCharactersPerSecond', 'maxLineLength', 'maxLines', 'minSeconds', 'maxSeconds', 'minGapFrames', 'cutFrames', 'frameRate'];
 const KEPT = 'subproof.limits';
 
 // A value just past its limit must not be rounded back onto it: up when it is over, down when it is under.
@@ -22,6 +25,8 @@ const KINDS = {
   tooManyLines: ['Too many lines', p => `Too many lines: ${p.value}, at most ${p.limit}`],
   overlap: ['Overlaps', p => `Overlaps subtitle ${p.next + 1} by ${over(p.value, 3)} s`],
   gapTooSmall: ['Small gaps', p => `Too close to subtitle ${p.next + 1}: ${count(under(p.value, 1), 'frame')} between, at least ${p.limit}`],
+  hangsOverCut: ['Over a cut', p => `Hangs over a cut by ${count(Math.round(p.value), 'frame')}`],
+  startsBeforeCut: ['Before a cut', p => `Starts ${count(Math.round(p.value), 'frame')} before a cut`],
 };
 
 const api = (async () => {
@@ -39,16 +44,29 @@ let only = null;   // the one kind shown, or null for all
 const video = player({
   video: $('video'),
   changed(name, problem) {
-    $('player').hidden = !name;
+    $('player').hidden = $('tools').hidden = !name;
+    if (name) line.draw();
     $('video-name').textContent = name ?? '';
     $('video-error').textContent = problem ?? '';
     if (result) show();
   },
 });
+const line = timeline({
+  canvas: $('timeline'),
+  video: $('video'),
+  data: () => ({ subtitles: result?.subtitles, bad: new Set(result?.problems.map(p => p.index)), cuts, peaks }),
+});
+let cuts = [];      // seconds
+let rate = null;    // the video's frames a second, known once its cuts have been looked for
+let peaks = null;   // the waveform (sound.js)
+let finding = null; // the search for the cuts going on
+let sound = null;   // the reading of the sound: an AbortController
+let film = null;    // the video's file
 let turn = 0;      // the newest check: an older one that finishes later is dropped
 
 function fail(message) {
   result = null;
+  line.draw();
   video.subtitles([]);
   $('status').textContent = message;
   $('status').className = 'error';
@@ -76,7 +94,9 @@ async function check() {
     const rules = await readRules();
     if (mine !== turn) return;
     if (!rules) return fail('Not checked: the rules need a correction.');
-    answer = JSON.parse((await api).Check(file.text, rules));
+    // The video's own frame rate, once known, rather than the one in the rules.
+    const inForce = rate ? JSON.stringify({ ...JSON.parse(rules), frameRate: rate }) : rules;
+    answer = JSON.parse((await api).Check(file.text, inForce, cuts));
   } catch {
     if (mine === turn) fail('The check failed. Reload the page to try again.');
     return;
@@ -94,11 +114,12 @@ async function check() {
 const kindOf = problem => problem.kind[0].toLowerCase() + problem.kind.slice(1);
 
 function show() {
+  line.draw();
   const { subtitles, problems } = result;
   $('result').hidden = false;
   $('summary').className = problems.length ? '' : 'good';
   $('summary').textContent = problems.length ? count(problems.length, 'problem') : 'No problems found';
-  $('file-line').textContent = `${file.name}, ${count(subtitles.length, 'subtitle')}. Rules: ${$('rules-name').textContent}. ${file.note}`;
+  $('file-line').textContent = `${file.name}, ${count(subtitles.length, 'subtitle')}. Rules: ${$('rules-name').textContent}. ${cuts.length ? `${count(cuts.length, 'cut')}. ` : ''}${rate ? `${+rate.toFixed(3)} frames per second, from the video. ` : ''}${file.note}`;
 
   const totals = new Map();
   for (const p of problems) totals.set(kindOf(p), (totals.get(kindOf(p)) ?? 0) + 1);
@@ -127,12 +148,20 @@ function show() {
       jump.setAttribute('aria-label', `Show subtitle ${p.index + 1} in the video, at ${clock(s.start)}`);
       jump.onclick = () => {
         for (const other of $('problems').children) other.classList.toggle('shown', other === li);
-        // An overlap is seen where the second subtitle comes in.
-        video.show(kindOf(p) === 'overlap' ? { start: subtitles[p.next].start, end: Math.min(s.end, subtitles[p.next].end) } : s);
+        // Shown where it is seen: an overlap where the second subtitle comes in, one hanging over a cut after the cut.
+        const from = kindOf(p) === 'overlap' ? subtitles[p.next].start : kindOf(p) === 'hangsOverCut' ? p.cut : s.start;
+        video.show({ start: from, end: kindOf(p) === 'overlap' ? Math.min(s.end, subtitles[p.next].end) : s.end });
       };
       when = jump;
     }
     li.append(when, element('strong', KINDS[kindOf(p)][1](p)), element('p', s.text || '(no text)'));
+    if (p.cut != null) {
+      const no = element('button', 'Not a cut');
+      no.type = 'button';
+      no.className = 'aside';
+      no.onclick = () => setCuts(cuts.filter(c => c !== p.cut));
+      li.append(no);
+    }
     return li;
   }));
 }
@@ -168,8 +197,10 @@ async function open(picked) {
 async function take(files) {
   const all = [...files], json = f => /\.json$/i.test(f.name);
   const media = f => /^(video|audio)\//.test(f.type) || /\.(mp4|m4v|mov|webm|mkv|avi|mxf|ts|mp3|m4a|wav)$/i.test(f.name);
-  const rules = all.find(json), film = all.find(media), subtitles = all.find(f => !json(f) && !media(f));
-  if (film) video.open(film);
+  const list = f => /\.shotchanges$/i.test(f.name);
+  const rules = all.find(json), picked = all.find(media), shots = all.find(list), subtitles = all.find(f => !json(f) && !media(f) && !list(f));
+  if (picked) openVideo(picked);
+  if (shots) await openCuts(shots);
   if (rules) await openRules(rules);
   if (subtitles) await open(subtitles);
 }
@@ -181,10 +212,117 @@ $('file').onchange = () => {
 $('add-video').onclick = () => $('video-file').click();
 $('video-file').onchange = () => {
   const [picked] = $('video-file').files;
-  if (picked) video.open(picked);
+  if (picked) openVideo(picked);
   $('video-file').value = '';
 };
-$('remove-video').onclick = () => video.close();
+$('remove-video').onclick = () => {
+  leaveVideo();
+  video.close();
+};
+
+// What is known about a video goes with it.
+function leaveVideo() {
+  finding?.cancel();
+  sound?.abort();
+  finding = sound = film = peaks = null;
+  $('sound-note').textContent = '';
+  rate = null;
+  setCuts([]);
+}
+
+function openVideo(picked) {
+  leaveVideo();
+  film = picked;
+  video.open(picked);
+  listen(picked);
+}
+
+async function listen(picked) {
+  const mine = sound = new AbortController();
+  $('sound-note').textContent = 'Reading the sound…';
+  try {
+    const read = await readSound(picked, {
+      signal: mine.signal,
+      onProgress: done => { $('sound-note').textContent = `Reading the sound… ${Math.floor(done * 100)}%`; },
+    });
+    if (mine !== sound) return;
+    peaks = read.peaks;
+    $('sound-note').textContent = '';
+    line.draw();
+  } catch {
+    if (mine === sound) $('sound-note').textContent = 'No waveform: the file has no sound, or none this page can read.';
+  }
+}
+
+function setCuts(list, note = '') {
+  cuts = list;
+  $('cuts-note').textContent = note;
+  $('save-cuts').hidden = !cuts.length;
+  line.draw();
+  check();
+}
+
+async function openCuts(picked) {
+  const list = picked.size < 1e6 ? parseCuts(await picked.text()) : null;
+  if (!list) $('video-error').textContent = `${picked.name} isn't a list of cuts: one time a line, in seconds.`;
+  else {
+    finding?.cancel();
+    setCuts(list, `${count(list.length, 'cut')} from ${picked.name}.`);
+  }
+}
+
+$('find-cuts').onclick = async () => {
+  const started = performance.now(), found = [];
+  const mine = finding = findCuts(film, {
+    onCut(cut) {
+      found.push(cut);
+      if (mine === finding) {
+        cuts = found;
+        line.draw();
+      }
+    },
+    onProgress(done, expected) {
+      if (mine !== finding) return;
+      const spent = (performance.now() - started) / 1000, left = expected > done && spent > 5 ? spent / done * (expected - done) : null;
+      $('cuts-note').textContent = `Finding the cuts… ${Math.min(99, Math.floor(done / expected * 100))}%` +
+        (left === null ? '' : left < 60 ? ', less than a minute left' : `, about ${Math.ceil(left / 60)} min left`) +
+        (left > 600 ? '. A small copy of the video, 640 pixels wide, is several times faster.' : '');
+    },
+  });
+  cuts = [];
+  $('find-cuts').hidden = true;
+  $('stop-cuts').hidden = false;
+  $('cuts-note').textContent = 'Loading the cut finder…';
+  try {
+    const answer = await mine.done;
+    if (mine !== finding) return;
+    rate = answer.rate;
+    setCuts(answer.cuts, answer.cuts.length ? `${count(answer.cuts.length, 'cut')} found.` : 'No cuts found.');
+  } catch (e) {
+    if (mine !== finding) return;
+    if (e.name === 'AbortError') setCuts([], 'Stopped.');
+    else setCuts([], `The cuts couldn't be found. ${e.message}`);
+  } finally {
+    if (mine === finding || finding === null) {
+      finding = null;
+      $('find-cuts').hidden = false;
+      $('stop-cuts').hidden = true;
+    }
+  }
+};
+$('stop-cuts').onclick = () => finding?.cancel();
+$('save-cuts').onclick = () => download(writeCuts(cuts), `${(film?.name ?? 'cuts').replace(/\.[^.]*$/, '')}.shotchanges`, 'text/plain');
+$('closer').onclick = () => line.zoom(-1);
+$('wider').onclick = () => line.zoom(1);
+
+function download(text, name, type) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([text], { type }));
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+}
+
 $('example').onclick = () => {
   file = { name: 'The example', text: example, note: 'Made up, with problems on purpose.' };
   only = null;
@@ -281,9 +419,5 @@ $('save').onclick = async () => {
   if (!$('form').reportValidity()) return;
   const text = await readRules();
   if (!text) return;
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-  link.download = `${$('name').value.trim().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'subproof'}.rules.json`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  download(text, `${$('name').value.trim().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'subproof'}.rules.json`, 'application/json');
 };

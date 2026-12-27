@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Subproof;
 
-/// <summary>The checks that need only the subtitles, not the video.</summary>
+/// <summary>The checks.</summary>
 public static partial class Checks
 {
     // Files round times to a millisecond, so a length between two of them can be off by one: 2 frames at 24 a second are
@@ -13,8 +13,11 @@ public static partial class Checks
     // Keeps the arithmetic's own error from deciding a value exactly at its limit.
     private const double Epsilon = 1e-9;
 
-    /// <summary>Every problem, by the subtitles' order in the list. The list needn't be in order of time.</summary>
-    public static IReadOnlyList<Problem> Run(IReadOnlyList<Subtitle> subtitles, Rules rules)
+    /// <summary>
+    /// Every problem, by the subtitles' order in the list. The list needn't be in order of time, nor the cuts: each the
+    /// time, in seconds, of the first frame after it.
+    /// </summary>
+    public static IReadOnlyList<Problem> Run(IReadOnlyList<Subtitle> subtitles, Rules rules, IReadOnlyList<double>? cuts = null)
     {
         ArgumentNullException.ThrowIfNull(subtitles);
         ArgumentNullException.ThrowIfNull(rules);
@@ -24,6 +27,8 @@ public static partial class Checks
         var problems = new List<Problem>();
         for (int i = 0; i < subtitles.Count; i++)
             CheckOne(subtitles[i], i, rules, problems);
+        if (rules.CutFrames is int near && cuts is not null)
+            CheckCuts(subtitles, cuts, near, rules.FrameRate, problems);
         CheckNeighbours(subtitles, rules, problems);
         return [.. problems.OrderBy(p => p.Index)];
     }
@@ -62,6 +67,26 @@ public static partial class Checks
             problems.Add(new Problem(ProblemKind.LineTooLong, index, lines.Max(), length));
         if (rules.MaxLines is int most && lines.Count > most)
             problems.Add(new Problem(ProblemKind.TooManyLines, index, lines.Count, most));
+    }
+
+    // A subtitle on screen on both sides of a cut, but only just on one of them. Under half a frame isn't on that side:
+    // the file's times and the cut's are rounded.
+    private static void CheckCuts(IReadOnlyList<Subtitle> subtitles, IReadOnlyList<double> cuts, int near, double frameRate, List<Problem> problems)
+    {
+        for (int i = 0; i < subtitles.Count; i++)
+        {
+            foreach (double cut in cuts)
+            {
+                double before = (cut - subtitles[i].Start.TotalSeconds) * frameRate;
+                double after = (subtitles[i].End.TotalSeconds - cut) * frameRate;
+                if (before < 0.5 || after < 0.5)
+                    continue;
+                if (after < near + 0.5)
+                    problems.Add(new Problem(ProblemKind.HangsOverCut, i, after, near, Cut: cut));
+                if (before < near + 0.5)
+                    problems.Add(new Problem(ProblemKind.StartsBeforeCut, i, before, near, Cut: cut));
+            }
+        }
     }
 
     // Each subtitle against the one before it that stays longest, so one that covers several is found with each of them.

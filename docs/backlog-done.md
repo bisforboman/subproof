@@ -20,3 +20,15 @@
   - Why: the owner's idea, and part of step 3 of the plan: a problem is seen in place
   - Status: Done 2026-12-27 (`wwwroot/player.js`): the browser plays the file and draws the subtitles as its own text
     track. Only what the browser plays (MP4 with H.264, WebM); nothing in the video is checked
+
+- The timeline: waveform, cuts, and the checks against the cuts
+  - Why: the owner's idea, and step 3 of the plan
+  - Status: Done 2026-12-27 (`wwwroot/timeline.js`, `sound.js`, `cuts.js`; `Checks.Run`'s cuts, `Rules.CutFrames`). The
+    cuts are found by shotdetector-web's live worker, in the visitor's browser, or read from a .shotchanges file; a wrong
+    one is removed from its problem ("Not a cut")
+
+- Measure how long shotdetector-web takes to find the cuts in a 45-minute video
+  - Why: decides whether finding cuts in the browser is realistic for an episode
+  - Status: Done 2026-12-27, on 12 s of noisy test pictures in headless Chromium on 4 cores: 50 frames a second at
+    640x360, 15 at 1280x720, 6 at 1920x1080. 45 minutes at 25 a second would be 23 min, 75 min and 3 h. Realistic with
+    a small copy. The same file's sound takes 14 s

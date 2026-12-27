@@ -30,6 +30,12 @@ public sealed partial record Rules
     /// <summary>The smallest gap between two subtitles, in frames.</summary>
     public int? MinGapFrames { get; init; } = 2;
 
-    /// <summary>The video's frames a second, which the gap is counted in. A subtitle file doesn't say it.</summary>
+    /// <summary>
+    /// How near a cut, in frames, a subtitle that crosses it must end or start to be a slip rather than meant. Has no
+    /// source yet (docs/plan.md).
+    /// </summary>
+    public int? CutFrames { get; init; } = 12;
+
+    /// <summary>The video's frames a second, which the gap and the cuts are counted in. A subtitle file doesn't say it.</summary>
     public double FrameRate { get; init; } = 25;
 }

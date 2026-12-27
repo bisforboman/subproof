@@ -13,7 +13,8 @@ drop the file on the page. [An example](rules-example.json).
 | `minSeconds` | Shortest time on screen | 5/6 |
 | `maxSeconds` | Longest time on screen | 7 |
 | `minGapFrames` | Frames between two subtitles | 2 |
-| `frameRate` | The video's frames per second, for counting the gap | 25 |
+| `cutFrames` | How near a cut a subtitle that crosses it is a slip, in frames | 12 |
+| `frameRate` | The video's frames per second, for counting gaps and cuts. The video's own is used once its cuts are found | 25 |
 
 - A rule left out keeps its starting value.
 - `null` turns a check off. `frameRate` can't be null.

@@ -26,8 +26,15 @@ public enum ProblemKind
 
     /// <summary>Another starts too soon after it. Value: the gap in frames.</summary>
     GapTooSmall,
+
+    /// <summary>It ends just after a cut. Value: how many frames after.</summary>
+    HangsOverCut,
+
+    /// <summary>It starts just before a cut. Value: how many frames before.</summary>
+    StartsBeforeCut,
 }
 
 /// <summary>One problem: the subtitle's place in the list checked (from 0), what was measured and the limit it breaks.</summary>
 /// <param name="Next">For an overlap or a gap, the place of the subtitle that starts too soon.</param>
-public sealed record Problem(ProblemKind Kind, int Index, double Value, double Limit, int? Next = null);
+/// <param name="Cut">For a cut, when it is, in seconds.</param>
+public sealed record Problem(ProblemKind Kind, int Index, double Value, double Limit, int? Next = null, double? Cut = null);

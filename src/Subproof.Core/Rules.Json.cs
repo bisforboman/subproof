@@ -59,6 +59,7 @@ public sealed partial record Rules
             Write("minSeconds", MinSeconds);
             Write("maxSeconds", MaxSeconds);
             Write("minGapFrames", MinGapFrames);
+            Write("cutFrames", CutFrames);
             Write("frameRate", FrameRate);
             writer.WriteEndObject();
 
@@ -84,8 +85,9 @@ public sealed partial record Rules
         "minSeconds" => this with { MinSeconds = AboveZero(name, value) },
         "maxSeconds" => this with { MaxSeconds = AboveZero(name, value) },
         "minGapFrames" => this with { MinGapFrames = Whole(name, value, 0) },
+        "cutFrames" => this with { CutFrames = Whole(name, value, 1) },
         "frameRate" => this with { FrameRate = AboveZero(name, value) ?? throw new FormatException("\"frameRate\" can't be null: gaps are counted in frames.") },
-        _ => throw new FormatException($"\"{name}\" isn't a rule. The rules are name, source, maxCharactersPerSecond, maxLineLength, maxLines, minSeconds, maxSeconds, minGapFrames and frameRate."),
+        _ => throw new FormatException($"\"{name}\" isn't a rule. The rules are name, source, maxCharactersPerSecond, maxLineLength, maxLines, minSeconds, maxSeconds, minGapFrames, cutFrames and frameRate."),
     };
 
     private static string? Words(string name, JsonElement value) => value.ValueKind switch
