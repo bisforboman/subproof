@@ -4,10 +4,6 @@ Next is in priority order. A finished item moves to `docs/backlog-done.md`.
 
 ## Next
 
-- The text checks in Subproof.Core: speed, line length and count, duration, overlap and gap
-  - Why: step 1 of the plan; the mockup's script shows how they behave
-  - Status: Next
-
 - WebVTT
   - Why: step 1 of the plan
   - Status: Next

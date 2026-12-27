@@ -7,8 +7,8 @@ corrected file. Nothing is uploaded.
 It checks the subtitles only: their timing and layout, against the text and the cuts. The video is there to show them
 in place and to find the cuts; its picture and sound aren't checked.
 
-**Status: just started.** There is no page to use yet. `src/Subproof.Core` reads SubRip (.srt) files; the checks come
-next. [The plan](docs/plan.md), [the backlog](docs/backlog.md), and a working
+**Status: just started.** There is no page to use yet. `src/Subproof.Core` reads SubRip (.srt) files and checks
+reading speed, line length and count, time on screen, overlaps and gaps. [The plan](docs/plan.md), [the backlog](docs/backlog.md), and a working
 [mockup of the page](docs/mockups/2026-12-27-first-page.html) (download it and open it in a browser).
 
 ## Building

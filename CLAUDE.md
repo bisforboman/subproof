@@ -14,6 +14,8 @@ What it is to be, in which order, and the limits: docs/plan.md. The work: docs/b
 
 ## Working on it
 
+- `main` is protected: changes go in by pull request, with CI's `build` check green. Auto-merge is available and merged
+  branches are deleted.
 - Before pushing: `dotnet test Subproof.slnx` and `dotnet tool run bro format Subproof.slnx --verify-no-changes` (CI runs
   both, and builds with `-warnaserror`). Once per clone: `git config core.hooksPath .githooks`, which formats staged files.
 - Code style: StyleBro, with shotdetector's conventions (`.editorconfig`). The analyzers' version
@@ -22,6 +24,7 @@ What it is to be, in which order, and the limits: docs/plan.md. The work: docs/b
 
 ## Layout
 
-- `src/Subproof.Core`: `Subtitle`, `SubRip` (reads .srt).
+- `src/Subproof.Core`: `Subtitle`, `SubRip` (reads .srt), `Checks` (`Run` gives the `Problem`s under `Limits`; the checks that
+  need no video).
 - `tests/Subproof.Tests`: xunit.
 - `docs/mockups/`: the page's mockup, one self-contained HTML file with made-up content.

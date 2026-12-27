@@ -1,0 +1,33 @@
+namespace Subproof;
+
+/// <summary>What is wrong with a subtitle.</summary>
+public enum ProblemKind
+{
+    /// <summary>It ends when it starts, or before. Value: its seconds on screen.</summary>
+    EndsBeforeItStarts,
+
+    /// <summary>Too little time to read it. Value: characters a second.</summary>
+    TooFast,
+
+    /// <summary>On screen too briefly. Value: seconds.</summary>
+    TooShort,
+
+    /// <summary>On screen too long. Value: seconds.</summary>
+    TooLong,
+
+    /// <summary>A line has too many characters. Value: the longest line's.</summary>
+    LineTooLong,
+
+    /// <summary>Too many lines. Value: how many.</summary>
+    TooManyLines,
+
+    /// <summary>Still on screen when another starts. Value: the overlap in seconds.</summary>
+    Overlap,
+
+    /// <summary>Another starts too soon after it. Value: the gap in frames.</summary>
+    GapTooSmall,
+}
+
+/// <summary>One problem: the subtitle's place in the list checked (from 0), what was measured and the limit it breaks.</summary>
+/// <param name="Next">For an overlap or a gap, the place of the subtitle that starts too soon.</param>
+public sealed record Problem(ProblemKind Kind, int Index, double Value, double Limit, int? Next = null);

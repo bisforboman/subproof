@@ -1,0 +1,124 @@
+namespace Subproof.Tests;
+
+public class ChecksTests
+{
+    private static readonly Limits Limits = new();
+
+    private static Subtitle At(int start, int end, string text = "Yes.") =>
+        new(TimeSpan.FromMilliseconds(start), TimeSpan.FromMilliseconds(end), text);
+
+    private static string Letters(int count) => new('a', count);
+
+    private static ProblemKind[] Kinds(params Subtitle[] subtitles) => [.. Checks.Run(subtitles, Limits).Select(p => p.Kind)];
+
+    [Fact]
+    public void Nothing_to_check_has_no_problems() => Assert.Empty(Checks.Run([], Limits));
+
+    // 34 characters in 2 s are 17 a second.
+    [Fact]
+    public void Reading_speed_at_the_limit_passes() => Assert.Empty(Kinds(At(0, 2000, Letters(34))));
+
+    [Fact]
+    public void Reading_speed_over_the_limit_is_too_fast()
+    {
+        var problem = Assert.Single(Checks.Run([At(0, 2000, Letters(35))], Limits));
+        Assert.Equal(new Problem(ProblemKind.TooFast, 0, 17.5, 17), problem);
+    }
+
+    [Fact]
+    public void A_line_break_is_not_read_but_a_space_is()
+    {
+        Assert.Empty(Kinds(At(0, 2000, Letters(17) + "\n" + Letters(17))));
+        Assert.Equal([ProblemKind.TooFast], Kinds(At(0, 2000, Letters(17) + " " + Letters(17))));
+    }
+
+    [Fact]
+    public void Line_length_and_count_at_the_limits_pass() => Assert.Empty(Kinds(At(0, 6000, Letters(42) + "\n" + Letters(42))));
+
+    [Fact]
+    public void A_line_over_the_limit_is_too_long() =>
+        Assert.Equal(new Problem(ProblemKind.LineTooLong, 0, 43, 42), Assert.Single(Checks.Run([At(0, 6000, "Yes.\n" + Letters(43))], Limits)));
+
+    [Fact]
+    public void A_third_line_is_too_many() =>
+        Assert.Equal(new Problem(ProblemKind.TooManyLines, 0, 3, 2), Assert.Single(Checks.Run([At(0, 2000, "a\nb\nc")], Limits)));
+
+    // 5/6 s is 833.33 ms, written as 833 or 834.
+    [Theory]
+    [InlineData(833)]
+    [InlineData(7000)]
+    [InlineData(7001)]
+    public void Durations_at_the_limits_pass(int milliseconds) => Assert.Empty(Kinds(At(0, milliseconds)));
+
+    [Fact]
+    public void A_shorter_duration_is_too_short() => Assert.Equal([ProblemKind.TooShort], Kinds(At(0, 832)));
+
+    [Fact]
+    public void A_longer_duration_is_too_long() => Assert.Equal([ProblemKind.TooLong], Kinds(At(0, 7002)));
+
+    [Theory]
+    [InlineData(1000)]
+    [InlineData(500)]
+    public void Ending_at_or_before_the_start_is_the_only_timing_problem(int end) =>
+        Assert.Equal([ProblemKind.EndsBeforeItStarts], Kinds(At(1000, end), At(1200, 3000)));
+
+    // 2 frames at 25 a second are 80 ms.
+    [Fact]
+    public void A_gap_at_the_limit_passes() => Assert.Empty(Kinds(At(0, 1000), At(1080, 2080)));
+
+    [Fact]
+    public void A_smaller_gap_is_too_small()
+    {
+        var problem = Assert.Single(Checks.Run([At(0, 1000), At(1040, 2040)], Limits));
+        Assert.Equal((ProblemKind.GapTooSmall, 0, 1), (problem.Kind, problem.Index, problem.Next));
+        Assert.Equal(1, problem.Value, 6);
+    }
+
+    [Fact]
+    public void Touching_subtitles_have_too_small_a_gap() => Assert.Equal([ProblemKind.GapTooSmall], Kinds(At(0, 1000), At(1000, 2000)));
+
+    // 2 frames at 24 a second are 83.33 ms, written as 83.
+    [Theory]
+    [InlineData(83, 0)]
+    [InlineData(82, 1)]
+    public void A_gap_is_counted_in_the_videos_frames(int gap, int problems) =>
+        Assert.Equal(problems, Checks.Run([At(0, 1000), At(1000 + gap, 3000)], Limits with { FrameRate = 24 }).Count);
+
+    [Fact]
+    public void An_overlap_names_both_subtitles()
+    {
+        var problem = Assert.Single(Checks.Run([At(0, 1400), At(1000, 3000)], Limits));
+        Assert.Equal((ProblemKind.Overlap, 0, 1), (problem.Kind, problem.Index, problem.Next));
+        Assert.Equal(0.4, problem.Value, 6);
+    }
+
+    [Fact]
+    public void A_subtitle_that_covers_several_overlaps_each() =>
+        Assert.Equal([1, 2], Checks.Run([At(0, 6000), At(1000, 2000), At(3000, 4000)], Limits).Select(p => p.Next!.Value));
+
+    [Fact]
+    public void Subtitles_out_of_order_are_compared_in_order_of_time()
+    {
+        Assert.Empty(Kinds(At(3000, 4000), At(0, 1000)));
+        Assert.Equal((1, 0), Checks.Run([At(900, 2000), At(0, 1000)], Limits).Select(p => (p.Index, p.Next!.Value)).Single());
+    }
+
+    [Fact]
+    public void Other_limits_are_followed() =>
+        Assert.Equal([ProblemKind.TooFast], Checks.Run([At(0, 2000, Letters(34))], Limits with { MaxCharactersPerSecond = 13 }).Select(p => p.Kind));
+
+    [Theory]
+    [InlineData("<i>Yes.</i>", 4)]
+    [InlineData("{\\an8}Yes.", 4)]
+    [InlineData("<font color=\"#ffff00\">Yes.</font> ", 4)]
+    [InlineData("2 < 3", 5)]
+    [InlineData("a\u030A", 1)]
+    [InlineData("", 0)]
+    public void Counts_what_a_viewer_sees(string text, int characters) => Assert.Equal([characters], Checks.LineLengths(text));
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(double.NaN)]
+    public void A_frame_rate_must_be_above_0(double rate) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => Checks.Run([], Limits with { FrameRate = rate }));
+}
