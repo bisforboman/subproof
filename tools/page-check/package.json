@@ -1,0 +1,8 @@
+{
+  "name": "page-check",
+  "private": true,
+  "description": "Runs the published page in Chromium: node check.cjs <the publish's wwwroot>",
+  "dependencies": {
+    "playwright-core": "1.63.0"
+  }
+}

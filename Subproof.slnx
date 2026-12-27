@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Subproof.App/Subproof.App.csproj" />
     <Project Path="src/Subproof.Core/Subproof.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">

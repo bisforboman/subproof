@@ -16,15 +16,22 @@ Next is in priority order. A finished item moves to `docs/backlog-done.md`.
   - Why: decides whether finding cuts in the browser is realistic for an episode
   - Status: Next
 
-- The page, text only: drop a file, list the problems
-  - Why: step 1 of the plan; the first thing anyone can use
-  - Status: Next
-
 - Read the style guides in full and give each limit its source
   - Why: today's limits are second-hand, and the 12 frames beside a cut are a guess (docs/plan.md)
   - Status: Next
 
 ## Waiting
+
+- Turn on GitHub Pages
+  - Why: ci.yml deploys the page from `main` once it is on; until then its deploy job is skipped. Settings, Pages, Source:
+    GitHub Actions, then run CI again
+  - Status: Waiting on the owner (repository settings)
+
+- Protect `main`
+  - Why: changes should need a pull request and a green `build`. Settings, Rules, Rulesets, New ruleset, Import a ruleset:
+    `.github/rulesets/protect-main.json`. Then General: allow auto-merge, automatically delete head branches; and
+    Advanced Security: Dependabot alerts and security updates. Then say so in CLAUDE.md
+  - Status: Waiting on the owner, who put it off on 2026-12-27 until at a computer
 
 - Import a cut list first, or find the cuts in the first release?
   - Why: importing one (shotdetector-web exports them) gets the release out sooner, at an extra step for the user

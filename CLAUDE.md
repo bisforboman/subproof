@@ -14,8 +14,7 @@ What it is to be, in which order, and the limits: docs/plan.md. The work: docs/b
 
 ## Working on it
 
-- `main` is protected: changes go in by pull request, with CI's `build` check green. Auto-merge is available and merged
-  branches are deleted.
+- `main` is not protected yet (docs/backlog.md, Waiting).
 - Before pushing: `dotnet test Subproof.slnx` and `dotnet tool run bro format Subproof.slnx --verify-no-changes` (CI runs
   both, and builds with `-warnaserror`). Once per clone: `git config core.hooksPath .githooks`, which formats staged files.
 - Code style: StyleBro, with shotdetector's conventions (`.editorconfig`). The analyzers' version
@@ -26,5 +25,11 @@ What it is to be, in which order, and the limits: docs/plan.md. The work: docs/b
 
 - `src/Subproof.Core`: `Subtitle`, `SubRip` (reads .srt), `Checks` (`Run` gives the `Problem`s under `Limits`; the checks that
   need no video).
+- `src/Subproof.App`: the page. `wwwroot/` (plain HTML, CSS and JavaScript) and `Api`, the .NET it calls on browser-wasm
+  (published without the wasm-tools workload). Text from a file goes into the page as text, never as HTML.
 - `tests/Subproof.Tests`: xunit.
+- `tools/page-check`: the published page in Chrome (`dotnet publish src/Subproof.App -c Release -o out/publish`, `npm ci
+  --prefix tools/page-check`, `node tools/page-check/check.cjs out/publish/wwwroot [screenshots' folder]`; `CHROME` names
+  another executable).
+- `.github/workflows/ci.yml`: everything above on each push and pull request; on `main` it deploys that page to GitHub Pages.
 - `docs/mockups/`: the page's mockup, one self-contained HTML file with made-up content.

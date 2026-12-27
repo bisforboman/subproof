@@ -1,9 +1,12 @@
+# Every push and pull request: format, build, tests, and the published page checked in Chrome. On main, that same page is
+# then deployed to GitHub Pages (https://bisforboman.github.io/subproof/).
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -21,6 +24,9 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: 10.0.x
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
       - name: Restore
         run: |
           dotnet tool restore
@@ -31,3 +37,35 @@ jobs:
         run: dotnet build Subproof.slnx -c Release --no-restore -warnaserror
       - name: Test
         run: dotnet test Subproof.slnx -c Release --no-build
+      - name: Publish the page
+        run: |
+          dotnet publish src/Subproof.App -c Release -o out/publish
+          touch out/publish/wwwroot/.nojekyll
+      # playwright-core drives the Chrome that the runner has; it downloads no browser.
+      - name: Check the page in Chrome
+        run: |
+          npm ci --prefix tools/page-check
+          node tools/page-check/check.cjs out/publish/wwwroot
+      - name: Upload the page
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: out/publish/wwwroot
+          include-hidden-files: true
+
+  # Skipped until Pages is turned on in the repository's settings (Pages, Source: GitHub Actions).
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event.repository.has_pages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

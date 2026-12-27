@@ -7,8 +7,8 @@ corrected file. Nothing is uploaded.
 It checks the subtitles only: their timing and layout, against the text and the cuts. The video is there to show them
 in place and to find the cuts; its picture and sound aren't checked.
 
-**Status: just started.** There is no page to use yet. `src/Subproof.Core` reads SubRip (.srt) files and checks
-reading speed, line length and count, time on screen, overlaps and gaps. [The plan](docs/plan.md), [the backlog](docs/backlog.md), and a working
+**Status: early.** The page reads SubRip (.srt) files and lists what breaks the limits: reading speed, line length and
+count, time on screen, overlaps and gaps. It doesn't take a video or fix anything yet. [The plan](docs/plan.md), [the backlog](docs/backlog.md), and a working
 [mockup of the page](docs/mockups/2026-12-27-first-page.html) (download it and open it in a browser).
 
 ## Building
@@ -17,7 +17,10 @@ Needs the .NET 10 SDK.
 
 ```
 dotnet test Subproof.slnx
+dotnet run --project src/Subproof.App
 ```
+
+The second serves the page on this machine and prints its address.
 
 ## Licence
 

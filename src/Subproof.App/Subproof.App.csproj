@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+  <!-- The page: wwwroot/ and, on browser-wasm, the .NET side it calls (Api). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Nothing here depends on a culture, so the bundle does without ICU's data. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- GitHub Pages compresses by itself and never serves .br or .gz copies. -->
+    <CompressionEnabled>false</CompressionEnabled>
+    <WasmFingerprintAssets>false</WasmFingerprintAssets>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Subproof.Core\Subproof.Core.csproj" />
+  </ItemGroup>
+
+</Project>
