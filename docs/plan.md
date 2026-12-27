@@ -7,6 +7,12 @@ and context in one place.
 For freelance subtitlers and small post houses doing a last check before delivery, and anyone sent a subtitle file to
 approve.
 
+## What it is not
+
+Subproof checks subtitles. [Noga](https://github.com/bomanium/noga) checks a delivery's picture and sound (black,
+loudness, dropped frames and so on) and doesn't look at subtitles. They are separate tools, and neither needs the other.
+Noga could one day report subtitle problems through `Subproof.Core`, but nothing is planned.
+
 ## Steps
 
 1. **Text only**: read SRT and WebVTT, run the checks, list the problems.
@@ -38,7 +44,7 @@ in the guides themselves:
 
 - Set up like [shotdetector-web](https://github.com/bisforboman/shotdetector-web): a static page, .NET on WebAssembly in
   a worker, GitHub Pages.
-- `Subproof.Core`: reading and checking, with no browser code, so [Noga](https://github.com/bomanium/noga) can use it.
+- `Subproof.Core`: reading and checking, with no browser code, so other programs can use it too.
 - Cuts from ShotDetector, on the video formats shotdetector-web reads.
 
 ## How we know it is right
