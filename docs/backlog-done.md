@@ -38,3 +38,7 @@
   - Status: Done 2026-12-27 (`Fixes`, `SubRip.Update`; the page's editor, Fix, Fix all, Undo, Download, and edges dragged on
     the timeline, which go to a cut or a neighbour when near). On a made-up episode of 1,000 subtitles and 700 cuts an
     edit takes 0.5 s and Fix all 0.7 s
+
+- Add, delete, split and merge subtitles
+  - Why: the editor changed only the ones there were
+  - Status: Done 2026-12-27 (`Edits`, `SubRip.Replace`). The file's numbers follow. A subtitle without text is a problem

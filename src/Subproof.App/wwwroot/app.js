@@ -18,6 +18,7 @@ const under = (value, digits) => String(Math.floor(value * 10 ** digits + 1e-6) 
 const count = (n, word) => `${n} ${word}${Number(n) === 1 ? '' : 's'}`;
 
 const KINDS = {
+  noText: ['No text', () => 'No text'],
   endsBeforeItStarts: ['Ends before it starts', () => 'Ends when it starts, or before'],
   tooFast: ['Too fast', p => `Too fast: ${over(p.value, 1)} characters per second, at most ${p.limit}`],
   tooShort: ['Too short', p => `Too short: ${under(p.value, 3)} s on screen, at least ${under(p.limit, 3)}`],
@@ -39,7 +40,7 @@ const api = (async () => {
 })();
 api.catch(() => fail('The checker couldn\'t be loaded. Reload the page to try again.'));
 
-let file = null;   // { name, text, note, saved (the text as opened or last downloaded), original, past: [{ text, typed }] }
+let file = null;   // { name, text, note, saved (the text as opened or last downloaded), original, past: [{ text, typed, selected }] }
 let selected = null;   // the place of the subtitle in the editor
 let result = null;
 let only = null;   // the one kind shown, or null for all
@@ -131,7 +132,7 @@ function show() {
 
   $('fix-all').hidden = !fixable;
   $('fix-all').textContent = fixable === problems.length ? `Fix all (${fixable})` : `Fix ${fixable} of ${problems.length}`;
-  $('undo').disabled = !file.past.length;
+  $('undo').disabled = $('editor-undo').disabled = !file.past.length;
   $('download').disabled = file.text === file.original;
   showEditor();
 
@@ -193,15 +194,16 @@ function show() {
 // another, since each needs the text the one before it left.
 let editing = Promise.resolve();
 
-function change(make, what) {
+function change(make, what, then) {
   const mine = file;
   editing = editing.then(async () => {
     if (mine !== file || !result) return;
     const text = await make(await api, file.text), last = file.past.at(-1), typed = what?.typing;
     if (text === file.text) return;
     // Typing in one subtitle is undone as one change.
-    if (typed === undefined || last?.typed !== typed) file.past.push({ text: file.text, typed });
+    if (typed === undefined || last?.typed !== typed) file.past.push({ text: file.text, typed, selected });
     file.text = text;
+    then?.();
     $('edit-note').textContent = typeof what === 'string' ? what : '';
     await check();
   }).catch(() => { $('edit-note').textContent = 'That change couldn\'t be made.'; });
@@ -210,11 +212,62 @@ function change(make, what) {
 
 // `changes`: any of { start, end, text }; the rest is as the subtitle is when its turn comes.
 function edit(place, changes, what) {
+  if (rearranging) return editing;   // the place may be another's in a moment
   return change((net, text) => {
     const s = { ...result.subtitles[place], ...changes };
     return net.Edit(text, place, s.start, s.end, s.text);
   }, what);
 }
+
+// Adding, splitting, merging and deleting move the subtitles after them to other places, so until one is done nothing
+// else is taken: a second press would be about another subtitle than the one it was meant for.
+let rearranging = false;
+
+async function rearrange(make, what) {
+  if (rearranging || !result) return false;
+  keepWords();
+  rearranging = true;
+  $('editor').inert = $('problems').inert = true;
+  let place = null;
+  try {
+    await change(async (net, text) => {
+      const answer = JSON.parse(await make(net, text, inForce(await readRules())));
+      if (answer.error) {
+        $('edit-note').textContent = $('editor-title').textContent = answer.error;
+        return text;
+      }
+      place = answer.place;
+      return answer.text;
+    }, what, () => { selected = place; });
+  } finally {
+    rearranging = false;
+    $('editor').inert = $('problems').inert = false;
+  }
+  return place !== null;
+}
+
+const playhead = () => video.name() ? $('video').currentTime : -1;
+
+async function add(at) {
+  if (await rearrange((net, text, rules) => net.Add(text, rules, at()), 'Added. Write its text.')) $('words').focus();
+}
+$('add-here').onclick = () => add(playhead);
+$('add-after').onclick = () => {
+  const place = selected;
+  add(() => result.subtitles[place].end);
+};
+$('split').onclick = async () => {
+  const place = selected, words = $('words'), caret = words.dataset.used === String(place) ? words.selectionStart : -1;
+  if (await rearrange((net, text, rules) => net.Split(text, place, rules, cuts, caret, playhead()), `Subtitle ${place + 1} is now two.`)) $('split').focus();
+};
+$('merge').onclick = async () => {
+  const place = selected;
+  if (await rearrange((net, text, rules) => net.Merge(text, place, rules), `Subtitles ${place + 1} and ${place + 2} are now one.`)) $('merge').focus();
+};
+$('delete').onclick = async () => {
+  const place = selected;
+  if (await rearrange((net, text) => net.Remove(text, place), `Subtitle ${place + 1} deleted.`)) $('delete').focus();
+};
 
 function pickSubtitle(place) {
   if (place !== selected) keepWords();
@@ -231,11 +284,15 @@ function showEditor() {
   $('editor-title').textContent = `Subtitle ${selected + 1}`;
   $('start-time').textContent = clock(s.start);
   $('end-time').textContent = clock(s.end);
+  $('merge').disabled = selected === result.subtitles.length - 1;
+  $('delete').disabled = result.subtitles.length === 1;
   const visible = [...s.text.replace(/<\/?(i|b|u|s|font)(\s[^>]*)?>|\{\\[^}]*\}/gi, '').split('\n').map(l => l.trim()).join('')].length;
-  $('figures').textContent = s.end > s.start ? `${(s.end - s.start).toFixed(2)} s, ${(visible / (s.end - s.start)).toFixed(1)} characters per second` : '';
+  $('figures').textContent = s.end > s.start ? `${(s.end - s.start).toFixed(2)} s, ${(visible / (s.end - s.start)).toFixed(1)} characters/s` : '';
   if (document.activeElement !== $('words') || $('words').dataset.place !== String(selected)) $('words').value = s.text;
   $('words').dataset.place = selected;
 }
+// Where the text is split: where the cursor was put, if it was.
+$('words').onfocus = () => { $('words').dataset.used = $('words').dataset.place; };
 
 // What is scrolled to, a button reached with Tab too, stops clear of the video above and the editor below.
 const covered = new ResizeObserver(() => {
@@ -283,11 +340,13 @@ $('fix-all').onclick = async () => {
   $('edit-note').textContent = `${count(before - left, 'problem')} fixed.${left ? ` ${left} left for you to decide.` : ''}`;
   $('summary').focus({ preventScroll: true });
 };
-$('undo').onclick = async () => {
+$('undo').onclick = $('editor-undo').onclick = async () => {
   keepWords();
   await editing;
-  if (!file.past.length) return;
-  file.text = file.past.pop().text;
+  if (rearranging || !file?.past.length) return;
+  const last = file.past.pop();
+  file.text = last.text;
+  if (selected !== null) selected = last.selected;
   $('edit-note').textContent = 'Undone.';
   $('words').blur();
   await check();

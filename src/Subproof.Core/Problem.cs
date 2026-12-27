@@ -6,6 +6,9 @@ public enum ProblemKind
     /// <summary>It ends when it starts, or before. Value: its seconds on screen.</summary>
     EndsBeforeItStarts,
 
+    /// <summary>It has no text. Neither value says anything.</summary>
+    NoText,
+
     /// <summary>Too little time to read it. Value: characters a second.</summary>
     TooFast,
 

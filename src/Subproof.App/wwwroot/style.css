@@ -86,10 +86,17 @@ button:disabled { opacity: .45; cursor: default; }
 #editor h3 { margin: 0; font-size: 1rem; }
 #editor .times { display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; align-items: center; margin-top: .4rem; }
 #editor .times button { min-width: 2.75rem; padding: 0; }
+#editor .whole { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .4rem; }
+#editor .whole button { padding: 0 .6rem; }
 #editor output { font-variant-numeric: tabular-nums; }
 textarea { display: block; width: 100%; padding: .3rem .6rem; border: 1px solid var(--line); border-radius: .375rem; background: var(--bg); color: inherit; font: inherit; resize: vertical; }
 #problems p { grid-column: 2; margin: .15rem 0 0; white-space: pre-line; overflow-wrap: anywhere; }
 @media (max-width: 30rem) {
   #problems li { grid-template-columns: minmax(0, 1fr); }
   #problems p, #problems .aside { grid-column: 1; }
+  #editor .head { gap: .5rem; white-space: nowrap; }
+  #editor .times { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; font-size: .9rem; }
+  #editor .times button { width: calc(50% - .15rem); min-height: 2.5rem; }
+  #editor .whole { flex-wrap: nowrap; justify-content: space-between; }
+  #editor .whole button { flex: auto; padding: 0 .3rem; font-size: .9rem; min-height: 2.5rem; }
 }

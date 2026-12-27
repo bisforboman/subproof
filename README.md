@@ -13,7 +13,7 @@ loaded from and saved to [a rules file](docs/rules.md). With the video
 added, a problem is shown in it. A timeline under it
 has the sound's waveform and the cuts, and subtitles that slip over a cut are found. Problems
 with a safe fix are fixed one at a time or all at once, the rest by hand: the text, or the times by dragging a
-subtitle's edges on the timeline. Undo, then download the corrected SRT; what isn't changed stays as it was in the file.
+subtitle's edges on the timeline. Subtitles are added, deleted, split and merged too. Undo, then download the corrected SRT; what isn't changed stays as it was in the file.
 
 The cuts are found by [shotdetector-web](https://github.com/bisforboman/shotdetector-web), loaded from its live page when
 asked for; the video is read in the browser and never sent. [The plan](docs/plan.md), [the backlog](docs/backlog.md), and a working

@@ -76,7 +76,7 @@ public static partial class Fixes
 
     // The text on as few lines as it fits on, as even as they get; null if it doesn't fit, or if it is a dialogue, whose
     // lines are each somebody's.
-    private static string? Wrap(string text, Rules rules)
+    internal static string? Wrap(string text, Rules rules)
     {
         if (text.Split('\n').Any(line => Dash().IsMatch(line)))
             return null;
@@ -125,7 +125,7 @@ public static partial class Fixes
 
     // A tag's own spaces (<font color="red">) don't end a word.
     [GeneratedRegex(@"(?:<[^>\n]*>|\{\\[^}\n]*\}|\S)+")]
-    private static partial Regex Words();
+    internal static partial Regex Words();
 
     [GeneratedRegex(@"^\s*(?:<[^>]*>|\{\\[^}]*\}|\s)*[-\u2010-\u2015]")]
     private static partial Regex Dash();

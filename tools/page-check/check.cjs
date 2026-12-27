@@ -220,6 +220,42 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
       await page.click('#undo');
       await page.waitForFunction(() => ![...document.getElementById('video').textTracks[0].cues].some(c => c.text.includes(' Or')));
 
+      // Split over its cut, merged again; one added and written, one deleted; every one undone.
+      const count = n => page.waitForFunction(want => document.getElementById('file-line').textContent.includes(`${want} subtitles`), n);
+      const cues = () => page.evaluate(() => [...document.getElementById('video').textTracks[0].cues].map(c => c.text));
+      await page.getByRole('button', { name: 'Show subtitle 2 in the video' }).click();
+      const wrote = await times();
+      await page.click('#split');
+      await count(11);
+      assert.deepEqual((await cues()).slice(1, 3), ['Then we have', 'twenty minutes.']);
+      await page.click('#merge');
+      await count(10);
+      assert.deepEqual(await times(), wrote);
+      assert.equal((await cues())[1], 'Then we have\ntwenty minutes.');
+      await page.click('#editor-undo');
+      await count(11);
+      await page.click('#editor-undo');
+      await count(10);
+      await page.locator('#editor-title', { hasText: /^Subtitle 2$/ }).waitFor();
+      await page.click('#delete');
+      await count(9);
+      assert.equal(await page.inputValue('#words'), 'Did you bring the key?');
+      await page.click('#editor-undo');
+      await count(10);
+      await page.evaluate(() => { document.getElementById('video').currentTime = 29; });
+      await near(29, 'a seek');
+      await page.click('#add-here');
+      await count(11);
+      assert.deepEqual(await times(), ['00:00:29.000', '00:00:31.000']);
+      await page.locator('#problems strong', { hasText: 'No text' }).waitFor();
+      await page.keyboard.type('Wait.');
+      await page.waitForFunction(() => [...document.getElementById('video').textTracks[0].cues].some(c => c.text === 'Wait.'));
+      if (shots) await page.screenshot({ path: path.join(shots, `added-${width}.png`) });
+      await page.click('#editor-undo');
+      await page.locator('#problems strong', { hasText: 'No text' }).waitFor();
+      await page.click('#editor-undo');
+      await count(10);
+
       // One fix, then all, and the download.
       await page.getByRole('button', { name: 'Fix: end at 00:00:06.320' }).click();
       await summary.filter({ hasText: '6 problems' }).waitFor();

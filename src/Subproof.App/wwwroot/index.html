@@ -60,6 +60,7 @@
       <div class="buttons">
         <button type="button" id="closer" class="quiet" aria-label="Zoom in on the timeline">+</button>
         <button type="button" id="wider" class="quiet" aria-label="Zoom out on the timeline">−</button>
+        <button type="button" id="add-here" class="quiet">Add a subtitle here</button>
         <button type="button" id="find-cuts">Find the cuts</button>
         <button type="button" id="stop-cuts" class="quiet" hidden>Stop</button>
         <button type="button" id="save-cuts" class="quiet" hidden>Save the cuts</button>
@@ -81,7 +82,8 @@
       <ol id="problems"></ol>
     </section>
     <section id="editor" aria-labelledby="editor-title" hidden>
-      <div class="head"><h3 id="editor-title"></h3><button type="button" id="editor-close" class="link">Close</button></div>
+      <div class="head"><h3 id="editor-title"></h3><span id="figures" class="note"></span>
+        <span><button type="button" id="editor-undo" class="link">Undo</button> <button type="button" id="editor-close" class="link">Close</button></span></div>
       <textarea id="words" rows="2" aria-label="Text" spellcheck="false"></textarea>
       <div class="times">
         <span>Start <output id="start-time"></output>
@@ -90,7 +92,12 @@
         <span>End <output id="end-time"></output>
           <button type="button" class="quiet" data-edge="end" data-frames="-1" aria-label="End one frame earlier">−</button>
           <button type="button" class="quiet" data-edge="end" data-frames="1" aria-label="End one frame later">+</button></span>
-        <span id="figures" class="note"></span>
+      </div>
+      <div class="whole">
+        <button type="button" id="split" class="quiet">Split</button>
+        <button type="button" id="merge" class="quiet">Merge with next</button>
+        <button type="button" id="add-after" class="quiet">Add after</button>
+        <button type="button" id="delete" class="quiet">Delete</button>
       </div>
     </section>
   </main>

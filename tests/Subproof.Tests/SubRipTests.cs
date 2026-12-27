@@ -80,4 +80,40 @@ public class SubRipTests
 
     [Fact]
     public void Another_number_of_subtitles_is_refused() => Assert.Throws<ArgumentException>(() => SubRip.Update(TwoSubtitles, [Two[0]]));
+
+    private const string Three = "1\r\n00:00:01.000 --> 00:00:02,000 X1:10\r\nOne\r\n\r\n\r\n2\r\n00:00:03,000 --> 00:00:04,000\r\nTwo\r\n\r\n3\r\n00:00:05,000 --> 00:00:06,000\r\nThree\r\n";
+
+    private static Subtitle New(int start, string text) => new(TimeSpan.FromSeconds(start), TimeSpan.FromSeconds(start + 1), text);
+
+    [Theory]
+    [InlineData(0, 1, "1\n00:00:03,000 --> 00:00:04,000\nTwo\n\n2\n00:00:05,000 --> 00:00:06,000\nThree\n")]
+    [InlineData(1, 1, "1\n00:00:01.000 --> 00:00:02,000 X1:10\nOne\n\n\n2\n00:00:05,000 --> 00:00:06,000\nThree\n")]
+    [InlineData(2, 1, "1\n00:00:01.000 --> 00:00:02,000 X1:10\nOne\n\n\n2\n00:00:03,000 --> 00:00:04,000\nTwo\n")]
+    public void Takes_one_out_and_numbers_the_rest(int place, int count, string expected) =>
+        Assert.Equal(expected.Replace("\n", "\r\n", StringComparison.Ordinal), SubRip.Replace(Three, place, count, []));
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void Puts_one_in_and_takes_it_out_again(int place)
+    {
+        string with = SubRip.Replace(Three, place, 0, [New(8, "New")]);
+        List<Subtitle> expected = [.. SubRip.Parse(Three)];
+        expected.Insert(place, New(8, "New"));
+        Assert.Equal(expected, SubRip.Parse(with));
+        Assert.Contains("\r\n4\r\n", with, StringComparison.Ordinal);
+        Assert.Equal(Three, SubRip.Replace(with, place, 1, []));
+    }
+
+    [Fact]
+    public void Two_for_one_keep_its_position() =>
+        Assert.StartsWith(
+            "1\r\n00:00:01,000 --> 00:00:02,000 X1:10\r\nA\r\n\r\n2\r\n00:00:02,000 --> 00:00:03,000 X1:10\r\nB\r\n\r\n\r\n3\r\n",
+            SubRip.Replace(Three, 0, 1, [New(1, "A"), New(2, "B")]),
+            StringComparison.Ordinal);
+
+    [Fact]
+    public void A_file_without_numbers_gets_none() =>
+        Assert.Equal("00:00:01,000 --> 00:00:02,000\nA\n\n00:00:03,000 --> 00:00:04,000\n", SubRip.Replace("00:00:01,000 --> 00:00:02,000\nA\n", 1, 0, [New(3, "")]));
 }

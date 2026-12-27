@@ -49,6 +49,9 @@ public static partial class Checks
         var lines = LineLengths(subtitle.Text);
         int characters = lines.Sum();
 
+        if (characters == 0)
+            problems.Add(new Problem(ProblemKind.NoText, index, 0, 0));
+
         if (seconds <= 0)
         {
             problems.Add(new Problem(ProblemKind.EndsBeforeItStarts, index, seconds, 0));

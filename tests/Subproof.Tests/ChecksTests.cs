@@ -14,6 +14,10 @@ public class ChecksTests
     [Fact]
     public void Nothing_to_check_has_no_problems() => Assert.Empty(Checks.Run([], Starting));
 
+    [Fact]
+    public void No_text_or_only_tags_is_a_problem() =>
+        Assert.Equal([ProblemKind.NoText, ProblemKind.NoText], Kinds(At(0, 2000, ""), At(3000, 5000, "<i> </i>")));
+
     // 34 characters in 2 s are 17 a second.
     [Fact]
     public void Reading_speed_at_the_limit_passes() => Assert.Empty(Kinds(At(0, 2000, Letters(34))));
