@@ -42,3 +42,8 @@
 - Add, delete, split and merge subtitles
   - Why: the editor changed only the ones there were
   - Status: Done 2026-12-27 (`Edits`, `SubRip.Replace`). The file's numbers follow. A subtitle without text is a problem
+
+- Keep the cuts that were loaded or found
+  - Why: a list loaded before its video, or during a search, was lost, and stopping a search threw away what it had found
+  - Status: Done 2026-12-27. A list loaded before any video that plays stays for the one that comes; another video
+    after that clears it. A search that is stopped or fails keeps what it found, or the cuts from before if those are more

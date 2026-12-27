@@ -292,6 +292,50 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
       assert.equal(await page.isVisible('#player'), false);
       assert.equal(await page.textContent('#video-error'), '');
 
+      // Cuts aren't lost: loaded before a video, also one that can't be played, or during a search, or found before it is
+      // stopped. The finder is a stand-in here, which finds one cut, 40% in, and goes no further.
+      const note = page.locator('#cuts-note'), cutsAre = n => page.locator('#file-line', { hasText: ` ${n} cut` }).waitFor();
+      const loadCuts = text => page.setInputFiles('#file', { name: 'list.shotchanges', mimeType: 'text/plain', buffer: Buffer.from(text) });
+      await pick('good.srt', srt('Yes.'));
+      await loadCuts('6.4\n33.36\n');
+      await cutsAre(2);
+      await page.setInputFiles('#video-file', { name: 'film.mxf', mimeType: 'application/mxf', buffer: Buffer.from('not a video') });
+      await page.locator('#video-error', { hasText: "can't play film.mxf" }).waitFor();
+      await page.setInputFiles('#video-file', film);
+      await page.locator('#video-name', { hasText: 'film.mp4' }).waitFor();
+      await cutsAre(2);
+      assert.equal(await note.textContent(), '2 cuts from list.shotchanges.');
+      const finder = 'https://bisforboman.github.io/shotdetector-web/worker.js';
+      await page.route(finder, r => r.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: `
+        onmessage = ({ data: { id, name } }) => {
+          if (name === 'Open') return postMessage({ type: 'result', id, value: '{"frameRate":{"num":24,"den":1}}' });
+          postMessage({ type: 'shot', shot: { shot: 1, startTimecode: '00:00:00.000' } });
+          postMessage({ type: 'shot', shot: { shot: 2, startTimecode: '00:00:06.400' } });
+          postMessage({ type: 'progress', done: 40, expected: 100 });
+        };` }));
+      const search = async () => {
+        await page.click('#find-cuts');
+        await note.filter({ hasText: 'Finding the cuts… 40%' }).waitFor();
+      };
+      await search();
+      await page.click('#stop-cuts');
+      await note.filter({ hasText: 'Stopped at 40%. The 2 cuts from before are kept.' }).waitFor();
+      await cutsAre(2);
+      await search();
+      await loadCuts('5\n6\n7\n');
+      await note.filter({ hasText: '3 cuts from list.shotchanges.' }).waitFor();
+      await page.locator('#find-cuts').waitFor();
+      await cutsAre(3);
+      await page.setInputFiles('#video-file', film);   // another video: the last one's cuts go
+      await page.waitForFunction(() => !/ cuts?\./.test(document.getElementById('file-line').textContent));
+      await page.locator('#find-cuts').waitFor();
+      await search();
+      await page.click('#stop-cuts');
+      await note.filter({ hasText: 'Stopped at 40%. 1 cut found up to there.' }).waitFor();
+      await page.locator('#file-line', { hasText: '1 cut. 24 frames per second, from the video.' }).waitFor();
+      await page.unroute(finder);
+      await page.click('#remove-video');
+
       await pick('good.srt', srt('Yes.'));
       await summary.filter({ hasText: 'No problems found' }).waitFor();
 

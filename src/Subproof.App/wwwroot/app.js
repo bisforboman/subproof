@@ -48,7 +48,10 @@ const video = player({
   video: $('video'),
   changed(name, problem) {
     $('player').hidden = $('tools').hidden = !name;
-    if (name) line.draw();
+    if (name) {
+      early = false;
+      line.draw();
+    }
     $('video-name').textContent = name ?? '';
     $('video-error').textContent = problem ?? '';
     if (result) show();
@@ -62,7 +65,8 @@ const line = timeline({
   retime: (place, times) => edit(place, times, `Subtitle ${place + 1} is now ${clock(times.start)} to ${clock(times.end)}.`),
 });
 let cuts = [];      // seconds
-let rate = null;    // the video's frames a second, known once its cuts have been looked for
+let early = false;  // whether they were loaded before a video that plays: they are for the one that comes
+let rate = null;    // the video's frames a second, known once its cuts are looked for
 let peaks = null;   // the waveform (sound.js)
 let finding = null; // the search for the cuts going on
 let sound = null;   // the reading of the sound: an AbortController
@@ -432,7 +436,7 @@ function leaveVideo() {
   finding = sound = film = peaks = null;
   $('sound-note').textContent = '';
   rate = null;
-  setCuts([]);
+  if (!early) setCuts([]);
 }
 
 function openVideo(picked) {
@@ -472,13 +476,19 @@ async function openCuts(picked) {
   if (!list) $('video-error').textContent = `${picked.name} isn't a list of cuts: one time a line, in seconds.`;
   else {
     finding?.cancel();
+    finding = null;   // so that the search stopped leaves this list alone
+    early = !video.name();
     setCuts(list, `${count(list.length, 'cut')} from ${picked.name}.`);
   }
 }
 
 $('find-cuts').onclick = async () => {
-  const started = performance.now(), found = [];
+  const started = performance.now(), found = [], before = cuts;
+  let percent = 0;
   const mine = finding = findCuts(film, {
+    onRate(perSecond) {
+      if (mine === finding) rate = perSecond;
+    },
     onCut(cut) {
       found.push(cut);
       if (mine === finding) {
@@ -489,7 +499,8 @@ $('find-cuts').onclick = async () => {
     onProgress(done, expected) {
       if (mine !== finding) return;
       const spent = (performance.now() - started) / 1000, left = expected > done && spent > 5 ? spent / done * (expected - done) : null;
-      $('cuts-note').textContent = `Finding the cuts… ${Math.min(99, Math.floor(done / expected * 100))}%` +
+      percent = Math.min(99, Math.floor(done / expected * 100));
+      $('cuts-note').textContent = `Finding the cuts… ${percent}%` +
         (left === null ? '' : left < 60 ? ', less than a minute left' : `, about ${Math.ceil(left / 60)} min left`) +
         (left > 600 ? '. A small copy of the video, 640 pixels wide, is several times faster.' : '');
     },
@@ -499,14 +510,15 @@ $('find-cuts').onclick = async () => {
   $('stop-cuts').hidden = false;
   $('cuts-note').textContent = 'Loading the cut finder…';
   try {
-    const answer = await mine.done;
+    const all = await mine.done;
     if (mine !== finding) return;
-    rate = answer.rate;
-    setCuts(answer.cuts, answer.cuts.length ? `${count(answer.cuts.length, 'cut')} found.` : 'No cuts found.');
+    setCuts(all, all.length ? `${count(all.length, 'cut')} found.` : 'No cuts found.');
   } catch (e) {
     if (mine !== finding) return;
-    if (e.name === 'AbortError') setCuts([], 'Stopped.');
-    else setCuts([], `The cuts couldn't be found. ${e.message}`);
+    // What was found so far is kept, unless there were more before: a list, or a search that came further.
+    const more = found.length > before.length;
+    setCuts(more ? found : before, (e.name === 'AbortError' ? `Stopped at ${percent}%.` : `The search failed at ${percent}%. ${e.message}`) +
+      (more ? ` ${count(found.length, 'cut')} found up to there.` : before.length ? ` The ${count(before.length, 'cut')} from before ${before.length === 1 ? 'is' : 'are'} kept.` : ''));
   } finally {
     if (mine === finding || finding === null) {
       finding = null;
