@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Subproof mockup</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fafaf9,#1c1917);--ink:light-dark(#1c1917,#f5f5f4);--mut:light-dark(#57534e,#b5afa9);--line:light-dark(#d6d3d1,#4a4541);--panel:light-dark(#fff,#292524);--acc:light-dark(#1d4ed8,#93c5fd);--on:light-dark(#fff,#1c1917);--bad:light-dark(#b91c1c,#fca5a5);--badbg:light-dark(#fee2e2,#5b1a1a);--ok:light-dark(#047857,#34d399);--cue:light-dark(#dbe4fd,#2c4170);--cut:light-dark(#6d28d9,#c4b5fd)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+header,main,footer{max-width:1240px;margin:auto;padding-inline:max(16px,3vw)}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.1;margin:28px 0 8px}
+h2{font-size:26px;line-height:1.15;margin:0 0 12px}h3{font-size:17px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:68ch}small,.s{font-size:14px;color:var(--mut)}
+a{color:var(--acc)}:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button,input,textarea,select{font:inherit;color:inherit}
+button{min-height:44px;padding:6px 16px;border-radius:6px;border:1px solid var(--acc);background:var(--acc);color:var(--on);font-weight:600;cursor:pointer}
+button.q{background:none;color:var(--acc)}button:disabled{opacity:.45;cursor:default}
+input,textarea,select{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+label{display:grid;gap:4px;font-size:14px;color:var(--mut)}label>*{font-size:16px;color:var(--ink)}
+.app{border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden;margin-block:20px 10px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
+.bar b{font-size:19px}.bar .f{flex:1 1 220px}.bar label{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.top{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
+.stage{position:relative;background:#0d1522}.stage svg{display:block;width:100%;aspect-ratio:16/9}
+#sub{position:absolute;inset:auto 4% 5%;text-align:center;color:#fff;font-size:clamp(15px,2.1vw,25px);line-height:1.25;font-weight:600;white-space:pre-line;text-shadow:0 0 4px #000,0 1px 3px #000,0 0 2px #000;pointer-events:none}
+.play{display:flex;gap:14px;align-items:center;padding:10px 16px;font-variant-numeric:tabular-nums}
+.list{border-left:1px solid var(--line);display:flex;flex-direction:column}
+.list h3{padding:12px 16px 4px}
+#probs{list-style:none;margin:0;padding:0;overflow:auto;flex:1 1 0;min-height:300px}
+#probs button{display:grid;grid-template-columns:64px minmax(0,1fr);gap:0 10px;width:100%;text-align:left;font-weight:400;background:none;color:inherit;border:0;border-top:1px solid var(--line);border-radius:0;padding:9px 16px}
+#probs button[aria-current=true]{background:var(--cue)}
+#probs span{font-variant-numeric:tabular-nums;color:var(--mut)}#probs strong{color:var(--bad)}#probs em{grid-column:2;font-style:normal;font-size:14px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#probs p{padding:20px 16px;color:var(--ok);font-weight:600}
+.scroll{overflow-x:auto;border-block:1px solid var(--line)}
+#tl{position:relative;min-width:760px;height:150px;cursor:pointer;background:var(--bg)}
+#tl>*{position:absolute}
+#tl .c{top:26px;height:44px;border:1px solid var(--acc);background:var(--cue);border-radius:4px;padding:0;min-height:0;overflow:hidden;font-size:13px;font-weight:600;color:var(--ink)}
+#tl .c.bad{border-color:var(--bad);background:var(--badbg);color:var(--bad)}#tl .c.sel{outline:2px solid var(--ink);z-index:2}#tl .c.lo{top:38px}
+#tl .k{top:18px;bottom:0;width:2px;background:var(--cut);opacity:.75}
+#tl .t{top:0;font-size:13px;color:var(--mut);transform:translateX(3px)}
+#tl .w{bottom:6px;height:56px;left:0;width:100%}
+#ph{top:0;bottom:0;width:2px;background:var(--ink);z-index:3}
+.ed{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;padding:16px}
+.ed textarea{min-height:76px;resize:vertical}.ti{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.m{display:flex;flex-wrap:wrap;gap:4px 18px;margin:8px 0 0;font-variant-numeric:tabular-nums;font-size:15px}.m .x{color:var(--bad);font-weight:600}
+.act{display:flex;flex-wrap:wrap;gap:8px}
+.plan{padding-block:44px 20px;border-top:1px solid var(--line);margin-top:36px}
+.g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 48px;margin-top:26px}
+ul{margin:0;padding-left:20px}li{margin-bottom:6px}#probs li{margin:0}
+ol.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+.steps li{background:var(--cue);padding:14px 16px;margin:0}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:9px 12px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.name{font-size:20px;font-weight:700}.wide{grid-column:1/-1}
+@media(max-width:820px){.top,.ed,.g{grid-template-columns:minmax(0,1fr)}.list{border-left:0;border-top:1px solid var(--line)}#probs{flex:none;max-height:270px;min-height:0}.steps{grid-template-columns:minmax(0,1fr)!important}}
+</style></head><body>
+<header><h1>Subproof: a subtitle checker that knows where the cuts are</h1>
+<p>Drop in a subtitle file, and the video if you have it. See what is too fast, too long, overlapping or hanging over a cut, fix it beside the picture and take the corrected file with you. Everything runs in the browser.</p></header>
+<main>
+<section class="app" aria-label="Mockup of the page">
+<div class="bar"><b>Subproof</b><span class="f">harbour_ep01.en.srt <small>with harbour_ep01.mp4 · 1 min · 25 fps · 8 cuts</small></span>
+<label>Most characters per second <select id="cps" style="width:auto"><option>13<option selected>17<option>20</select></label></div>
+<div class="top"><div><div class="stage"><svg id="pic" viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice" role="img" aria-label="A drawn harbour at dusk standing in for the video">
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2f55"/><stop offset="1" stop-color="#e59a72"/></linearGradient><linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b5786f"/><stop offset=".5" stop-color="#2b4568"/><stop offset="1" stop-color="#14233c"/></linearGradient></defs>
+<rect width="1280" height="400" fill="url(#sky)"/><circle cx="650" cy="362" r="46" fill="#ffd9a0"/><path d="M0 380Q180 320 330 352T640 372T960 340T1280 372V420H0Z" fill="#4b4a6d"/><rect y="392" width="1280" height="330" fill="url(#sea)"/>
+<path d="M590 420h130M610 446h90M570 474h170M628 508h60" stroke="#ffd9a0" stroke-width="5" opacity=".7"/>
+<path d="M850 470Q930 372 1060 384T1280 440V720H900Q820 560 850 470Z" fill="#23283f"/>
+<path d="M1010 392L1020 170H1066L1076 392Z" fill="#efe5dc"/><path d="M1046 170H1066L1076 392H1050Z" fill="#bfaeb0"/><path d="M1017 236H1069L1072 292H1014Z" fill="#b5402f"/><rect x="1016" y="130" width="54" height="40" fill="#ffe9a8"/><path d="M1008 130L1043 98L1078 130Z" fill="#3a2530"/><path d="M1016 150L560 70V200Z" fill="#ffe9a8" opacity=".22"/>
+<path d="M0 470Q150 430 330 470T470 590L420 720H0Z" fill="#1d2338"/><rect x="120" y="350" width="170" height="106" fill="#8d3328"/><path d="M230 350H290V456H230Z" fill="#6a2520"/><path d="M100 354L205 282L310 354Z" fill="#261c2b"/><rect x="146" y="380" width="38" height="38" fill="#ffd982"/><rect x="238" y="384" width="30" height="72" fill="#2a1620"/>
+<path d="M520 520H760L728 566H556Z" fill="#f0e7df"/><path d="M536 543H744L728 566H556Z" fill="#233a63"/><rect x="580" y="484" width="110" height="36" fill="#d9cdc6"/><path d="M590 494h16v14h-16zM618 494h16v14h-16zM646 494h16v14h-16z" fill="#ffd982"/><rect x="640" y="452" width="22" height="32" fill="#b5402f"/></svg><div id="sub"></div></div>
+<div class="play"><button id="play">Play</button><span id="clock"></span></div></div>
+<div class="list"><h3 id="count" aria-live="polite"></h3><ul id="probs"></ul></div></div>
+<div class="scroll"><div id="tl"></div></div>
+<div class="ed"><div><label><span class="s">Subtitle <span id="which"></span></span><textarea id="txt" rows="2"></textarea></label><div class="m" id="meas"></div></div>
+<div><div class="ti"><label>Starts, seconds<input id="in" type="number" step="0.04" min="0"></label><label>Ends, seconds<input id="out" type="number" step="0.04" min="0"></label></div>
+<p id="hint" class="s"></p><div class="act"><button id="fix">Fix this</button><button id="undo" class="q">Undo</button><button id="copy" class="q">Copy corrected SRT</button></div></div></div>
+</section>
+<p class="s">The mockup works: pick a problem, fix it or edit it. The film, its subtitles, cuts and sound are made up, and the drawing stands in for the video. Purple lines are cuts, red subtitles have a problem. The real page would download the file instead of copying it.</p>
+
+</main><footer><p class="s" style="padding-block:20px">Draft, 27 December 2026.</p></footer>
+<script>{
+const $=i=>document.getElementById(i),F=.04,END=60,NEAR=12;
+const cuts=[6.4,13.2,18,25.6,33.2,40,47.6,54];
+const views=['300 250 640 360','60 230 480 270','440 380 400 225','0 160 720 405','760 60 520 292','560 40 700 394','90 270 270 152','850 60 380 214','0 0 1280 720'];
+let cues=[[1.2,3.6,'The ferry leaves at six.'],[4,6.64,'Then we have\ntwenty minutes.'],[7.2,10,'Did you bring the key?'],[9.6,12.4,'I thought you had it.'],[13.6,15.2,'My grandmother kept it under\nthe third step for forty years.'],[18.4,21.6,'Nobody lives out there now.'],[22,25.2,'Except the lighthouse keeper and his old dog.'],[26.4,26.92,'Listen.'],[33.04,36,"That's not the wind."],[36.4,39.2,'Turn the lamp off.'],[41.2,43.2,'If they see the light from the water,\nthey will know that someone came back.'],[43.6,46.8,'Then let them know.'],[48.4,51.2,'The boat is early.'],[57.6,60.8,'Goodbye, little house.']].map(([a,b,t])=>({a,b,t}));
+let sel=4,now=14.2,playing=false,last=0,past=[],probs=[],editing=false;
+const r=x=>Math.round(x/F)*F,fr=x=>Math.round(x/F),len=t=>t.replace(/\n/g,'').length,esc=s=>s.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt()+';');
+const pl=(n,w)=>n+' '+w+(n===1?'':'s'),tc=(x,s='.')=>{const m=Math.round(x*1000),p=(v,n=2)=>String(v).padStart(n,'0');return p(Math.floor(m/60000))+':'+p(Math.floor(m/1000)%60)+s+p(m%1000,3)};
+function check(){const max=+$('cps').value,o=[];cues.forEach((c,i)=>{const d=c.b-c.a,n=cues[i+1],add=(w,h,fix)=>o.push({i,w,h,fix});
+ if(d<=0){add('Ends before it starts','Set a later end time.');return}
+ if(n&&n.a<c.b-1e-6)add(`Overlaps the next by ${pl(fr(c.b-n.a),'frame')}`,'Fix ends it 2 frames before the next subtitle.',n.a-2*F>c.a?()=>c.b=r(n.a-2*F):0);
+ else if(n&&fr(n.a-c.b)<2)add('Less than 2 frames before the next','Fix ends it 2 frames before the next subtitle.',()=>c.b=r(n.a-2*F));
+ if(d>7+1e-6)add(`On screen for ${d.toFixed(1)} s`,'More than 7 seconds. Split it or end it earlier.');
+ const cut=cuts.find(k=>k>c.b),room=Math.min(n?n.a-2*F:END,cut?cut-2*F:END,END,c.a+7);
+ if(d<5/6-1e-6){const e=Math.ceil((c.a+5/6)/F-1e-6)*F;add(`Too short, ${fr(d)} frames`,'Fix extends it to 5/6 of a second.',e<=room+1e-6?()=>c.b=r(e):0)}
+ const s=len(c.t)/d;if(s>max+1e-6){const e=Math.ceil((c.a+len(c.t)/max)/F-1e-6)*F,ok=e<=room+1e-6;add(`Too fast, ${Math.round(s)} characters per second`,ok?`There is room: Fix keeps it up ${(e-c.b).toFixed(2)} s longer.`:`No room to extend far enough. Shorten the text to about ${Math.floor(max*(Math.max(room,c.b)-c.a))} characters.`,ok?()=>c.b=r(e):0)}
+ const L=c.t.split('\n'),w=Math.max(...L.map(x=>x.length));if(L.length>2)add(`${L.length} lines`,'At most 2 lines. Shorten or split it.');
+ if(w>42){const all=c.t.replace(/\n/g,' ');let best='',bw=99;[...all].forEach((ch,k)=>{if(ch===' '){const m=Math.max(k,all.length-k-1);if(m<bw){bw=m;best=all.slice(0,k)+'\n'+all.slice(k+1)}}});add(`Line of ${w} characters`,bw<=42?'Fix breaks it into two even lines.':'Too long for two lines of 42. Shorten the text.',bw<=42?()=>c.t=best:0)}
+ for(const k of cuts){const over=fr(c.b-k),early=fr(k-c.a);if(over>0&&over<=NEAR&&c.a<k)add(`Hangs over a cut by ${pl(over,'frame')}`,'Fix ends it 2 frames before the cut.',()=>c.b=r(k-2*F));if(early>0&&early<=NEAR&&c.b>k)add(`Starts ${pl(early,'frame')} before a cut`,'Fix starts it on the cut.',()=>c.a=r(k))}
+ if(c.b>END+1e-6)add(`Ends ${fr(c.b-END)} frames after the programme`,'Fix ends it with the picture.',c.a<END?()=>c.b=END:0)});return o}
+const wave=Array.from({length:240},(_,i)=>{const t=i/4,on=[[1.2,3.4],[4,6],[7.2,9.4],[9.7,12],[13.6,17],[18.4,21],[22,25],[26.4,27],[33.2,35.4],[36.4,38.6],[41.2,43.3],[43.6,46],[48.4,50.4],[57.6,59.6]].some(([a,b])=>t>=a&&t<=b),q=Math.abs(Math.sin(i*12.9898)*43758.5453)%1;return on?14+q*38:2+q*6});
+const pct=x=>x/END*100+'%';
+function tick(){const c=cues.filter(c=>now>=c.a&&now<c.b);$('sub').textContent=c.map(x=>x.t).join('\n');$('clock').textContent=tc(now)+' of 01:00.000';$('pic').setAttribute('viewBox',views[cuts.filter(k=>k<=now).length]);$('ph').style.left=pct(now)}
+function meas(){const c=cues[sel],d=c.b-c.a,s=d>0?len(c.t)/d:0,L=c.t.split('\n').map(x=>x.length),x=b=>b?' class="x"':'';$('meas').innerHTML=`<span${x(d<=0||s>+$('cps').value)}>${s.toFixed(1)} characters per second</span><span${x(Math.max(...L)>42||L.length>2)}>lines of ${L.join(' and ')}</span><span${x(d<5/6||d>7)}>${d.toFixed(2)} s</span>`;
+ const p=probs.filter(p=>p.i===sel);$('hint').textContent=p.length?p.map(p=>p.w+'. '+p.h).join(' '):'No problems in this subtitle.';$('fix').disabled=!p.some(p=>p.fix);$('undo').disabled=!past.length}
+function draw(){probs=check();const c=cues[sel];
+ $('count').textContent=probs.length?pl(probs.length,'problem')+' in '+cues.length+' subtitles':'Nothing left to fix';
+ const at=$('probs').scrollTop;$('probs').innerHTML=probs.map(p=>`<li><button data-i="${p.i}" aria-current="${p.i===sel}"><span>${tc(cues[p.i].a).slice(0,5)}</span><strong>${p.w}</strong><em>${esc(cues[p.i].t.replace(/\n/g,' '))}</em></button></li>`).join('')||'<li><p>Every subtitle is within the limits.</p></li>';$('probs').scrollTop=at;
+ $('tl').innerHTML=[0,10,20,30,40,50].map(t=>`<span class="t" style="left:${pct(t)}">${tc(t).slice(0,5)}</span>`).join('')+cuts.map(k=>`<i class="k" style="left:${pct(k)}"></i>`).join('')+cues.map((c,i)=>`<button class="c${probs.some(p=>p.i===i)?' bad':''}${i===sel?' sel':''}${i&&cues[i-1].b>c.a?' lo':''}" data-i="${i}" aria-label="Subtitle ${i+1}" style="left:${pct(c.a)};width:${pct(Math.max(.4,Math.min(c.b,END)-c.a))}">${i+1}</button>`).join('')+`<svg class="w" viewBox="0 0 240 56" preserveAspectRatio="none" aria-hidden="true"><path d="${wave.map((h,i)=>`M${i+.5} ${28-h/2}v${h}`).join('')}" stroke="var(--mut)" stroke-width=".6"/></svg><i id="ph"></i>`;
+ $('which').textContent=(sel+1)+' of '+cues.length;if(!editing){$('txt').value=c.t;$('in').value=c.a.toFixed(2);$('out').value=c.b.toFixed(2)}meas();tick()}
+const save=()=>past.push(JSON.stringify(cues));
+const pick=i=>{sel=i;now=Math.min(cues[i].a+.4,(cues[i].a+cues[i].b)/2);draw()};
+$('probs').onclick=e=>{const b=e.target.closest('[data-i]');if(b)pick(+b.dataset.i)};
+$('tl').onclick=e=>{const b=e.target.closest('[data-i]');if(b)return pick(+b.dataset.i);const q=$('tl').getBoundingClientRect();now=Math.max(0,Math.min(END-.01,(e.clientX-q.left)/q.width*END));tick()};
+$('fix').onclick=()=>{const p=probs.find(p=>p.i===sel&&p.fix);if(!p)return;save();p.fix();draw()};
+$('undo').onclick=()=>{if(past.length){cues=JSON.parse(past.pop());draw()}};
+for(const i of ['txt','in','out']){$(i).onfocus=()=>{$(i).was=JSON.stringify(cues)};$(i).oninput=()=>{const c=cues[sel];if(i==='txt')c.t=$('txt').value;else{const v=parseFloat($(i).value);if(!isFinite(v))return;c[i==='in'?'a':'b']=v}editing=true;draw();editing=false};$(i).onchange=()=>{if($(i).was&&$(i).was!==JSON.stringify(cues)){past.push($(i).was);$(i).was=JSON.stringify(cues)}draw()}}
+$('cps').onchange=draw;
+$('copy').onclick=async()=>{const s=cues.map((c,i)=>`${i+1}\n00:${tc(c.a,',')} --> 00:${tc(c.b,',')}\n${c.t}\n`).join('\n');let m='Copied';try{await navigator.clipboard.writeText(s)}catch{m='Copying was refused'}$('copy').textContent=m;setTimeout(()=>$('copy').textContent='Copy corrected SRT',1600)};
+const run=t=>{if(!playing)return;now+=(t-last)/1000;last=t;if(now>=END){now=END-.01;stop()}tick();requestAnimationFrame(run)};
+const stop=()=>{playing=false;$('play').textContent='Play'};
+$('play').onclick=()=>{if(playing)return stop();if(now>END-.1)now=0;playing=true;$('play').textContent='Pause';last=performance.now();requestAnimationFrame(run)};
+draw();
+}</script></body></html>

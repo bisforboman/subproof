@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: |
+          dotnet tool restore
+          dotnet restore Subproof.slnx
+      - name: Format (StyleBro)
+        run: dotnet tool run bro format Subproof.slnx --verify-no-changes --no-restore
+      - name: Build
+        run: dotnet build Subproof.slnx -c Release --no-restore -warnaserror
+      - name: Test
+        run: dotnet test Subproof.slnx -c Release --no-build

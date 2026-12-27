@@ -1,0 +1,16 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <Authors>Jakob Boman</Authors>
+    <Copyright>Copyright (c) Jakob Boman</Copyright>
+    <Version>0.1.0-alpha.1</Version>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="StyleBro.Analyzers" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,15 @@
+bin/
+obj/
+out/
+TestResults/
+*.swp
+node_modules/
+# Customer files and media never go in the repository; small made-up subtitles live in the tests.
+samples/
+*.mp4
+*.mov
+*.mxf
+*.mkv
+*.webm
+*.avi
+*.wav
