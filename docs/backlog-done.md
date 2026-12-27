@@ -15,3 +15,8 @@
   - Why: the owner's idea; each client and broadcaster has its own limits
   - Status: Done 2026-12-27 (`Rules`, docs/rules.md): load, save and drop on the page, a name and a source, null for a
     check turned off
+
+- The subtitles on the video
+  - Why: the owner's idea, and part of step 3 of the plan: a problem is seen in place
+  - Status: Done 2026-12-27 (`wwwroot/player.js`): the browser plays the file and draws the subtitles as its own text
+    track. Only what the browser plays (MP4 with H.264, WebM); nothing in the video is checked

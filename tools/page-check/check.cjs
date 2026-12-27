@@ -1,8 +1,11 @@
 // The published page in Chromium, served under a path as on GitHub Pages: node check.cjs <wwwroot> [screenshots' folder]
-// CHROME names the browser's executable; without it, the installed Google Chrome is used.
+// Needs ffmpeg on the PATH, for a made-up video. CHROME names the browser's executable; without it, the installed Google Chrome is used.
 const assert = require('node:assert/strict');
 const { createServer } = require('node:http');
 const { readFile } = require('node:fs/promises');
+const { execFileSync } = require('node:child_process');
+const { mkdtemp, rm } = require('node:fs/promises');
+const { tmpdir } = require('node:os');
 const path = require('node:path');
 const { chromium } = require('playwright-core');
 
@@ -25,6 +28,9 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
 
 (async () => {
   await new Promise(done => server.listen(0, '127.0.0.1', done));
+  const folder = await mkdtemp(path.join(tmpdir(), 'subproof-'));
+  const film = path.join(folder, 'film.webm');
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=10:duration=40', '-c:v', 'libvpx', '-g', '10', '-deadline', 'realtime', '-b:v', '300k', film]);
   const url = `http://127.0.0.1:${server.address().port}/subproof/`;
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' });
   try {
@@ -95,6 +101,34 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
       await page.locator('#rules-name', { hasText: /^starting rules$/ }).waitFor();
       await summary.filter({ hasText: '5 problems' }).waitFor();
 
+      // The video: a problem picked is shown in it, with its subtitle; what can't be played is said.
+      const jump = async (n, cues) => {
+        await page.getByRole('button', { name: `Show subtitle ${n} in the video` }).first().click();
+        await page.waitForFunction(want => {
+          const v = document.getElementById('video');
+          return !v.seeking && JSON.stringify([...v.textTracks[0].activeCues].map(c => c.text)) === want;
+        }, JSON.stringify(cues));
+      };
+      assert.equal(await page.locator('#problems button').count(), 0);
+      await page.setInputFiles('#video-file', film);
+      await page.locator('#video-name', { hasText: 'film.webm' }).waitFor();
+      await jump(5, ['My grandmother kept it under\nthe third step for forty years.']);
+      if (shots) await page.locator('#player').screenshot({ path: path.join(shots, `video-${width}.png`) });
+      await jump(3, ['Did you bring the key?', 'I thought you had it.']);
+      await jump(9, ["<i>That's not the wind.</i>"]);
+      if (shots) await page.screenshot({ path: path.join(shots, `player-${width}.png`) });
+      assert.equal(await page.locator('#player').evaluate(e => e.getBoundingClientRect().top >= -1), true, 'the video is out of sight');
+      await pick('tags.srt', srt('{\\an8}<font color="red">2 < 3 &amp; <b>5</b></font> <img>'));
+      await page.waitForFunction(() => document.getElementById('video').textTracks[0].cues.length === 1);
+      assert.deepEqual(await page.evaluate(() => { const c = document.getElementById('video').textTracks[0].cues[0]; return [c.text, c.line]; }), ['2 &lt; 3 &amp;amp; <b>5</b> &lt;img&gt;', 0]);
+      await page.setInputFiles('#video-file', { name: 'film.mxf', mimeType: 'application/mxf', buffer: Buffer.from('not a video') });
+      await page.locator('#video-error', { hasText: "can't play film.mxf" }).waitFor();
+      assert.equal(await page.isVisible('#player'), false);
+      await page.setInputFiles('#video-file', film);
+      await page.click('#remove-video');
+      assert.equal(await page.isVisible('#player'), false);
+      assert.equal(await page.textContent('#video-error'), '');
+
       await pick('good.srt', srt('Yes.'));
       await summary.filter({ hasText: 'No problems found' }).waitFor();
 
@@ -114,5 +148,6 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
   } finally {
     await browser.close();
     server.close();
+    await rm(folder, { recursive: true });
   }
 })().catch(e => { console.error(e); process.exit(1); });

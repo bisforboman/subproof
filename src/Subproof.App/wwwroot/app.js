@@ -1,6 +1,7 @@
 // The page: reads the file, asks .NET (Api.cs) to check it and shows the problems. Text from the file only ever goes
 // in as text, never as HTML.
 import { example } from './example.js';
+import { player } from './player.js';
 
 const $ = id => document.getElementById(id);
 const WORDS = ['name', 'source'];
@@ -35,9 +36,20 @@ api.catch(() => fail('The checker couldn\'t be loaded. Reload the page to try ag
 let file = null;   // { name, text, note }
 let result = null;
 let only = null;   // the one kind shown, or null for all
+const video = player({
+  video: $('video'),
+  changed(name, problem) {
+    $('player').hidden = !name;
+    $('video-name').textContent = name ?? '';
+    $('video-error').textContent = problem ?? '';
+    if (result) show();
+  },
+});
 let turn = 0;      // the newest check: an older one that finishes later is dropped
 
 function fail(message) {
+  result = null;
+  video.subtitles([]);
   $('status').textContent = message;
   $('status').className = 'error';
   $('result').hidden = true;
@@ -74,6 +86,7 @@ async function check() {
   if (!answer.subtitles.length) return fail(`${file.name} has no subtitles in it.`);
   $('status').textContent = '';
   result = answer;
+  video.subtitles(result.subtitles);
   if (only && !result.problems.some(p => p.kind.toLowerCase() === only.toLowerCase())) only = null;
   show();
 }
@@ -106,7 +119,20 @@ function show() {
 
   $('problems').replaceChildren(...problems.filter(p => !only || kindOf(p) === only).map(p => {
     const li = document.createElement('li'), s = subtitles[p.index];
-    li.append(element('time', `${p.index + 1} · ${clock(s.start)}`), element('strong', KINDS[kindOf(p)][1](p)), element('p', s.text || '(no text)'));
+    let when = element('time', `${p.index + 1} · ${clock(s.start)}`);
+    if (video.name()) {
+      const jump = document.createElement('button');
+      jump.type = 'button';
+      jump.append(when);
+      jump.setAttribute('aria-label', `Show subtitle ${p.index + 1} in the video, at ${clock(s.start)}`);
+      jump.onclick = () => {
+        for (const other of $('problems').children) other.classList.toggle('shown', other === li);
+        // An overlap is seen where the second subtitle comes in.
+        video.show(kindOf(p) === 'overlap' ? { start: subtitles[p.next].start, end: Math.min(s.end, subtitles[p.next].end) } : s);
+      };
+      when = jump;
+    }
+    li.append(when, element('strong', KINDS[kindOf(p)][1](p)), element('p', s.text || '(no text)'));
     return li;
   }));
 }
@@ -141,7 +167,9 @@ async function open(picked) {
 // Files dropped or picked: rules (.json) first, so that subtitles with them are checked under them.
 async function take(files) {
   const all = [...files], json = f => /\.json$/i.test(f.name);
-  const rules = all.find(json), subtitles = all.find(f => !json(f));
+  const media = f => /^(video|audio)\//.test(f.type) || /\.(mp4|m4v|mov|webm|mkv|avi|mxf|ts|mp3|m4a|wav)$/i.test(f.name);
+  const rules = all.find(json), film = all.find(media), subtitles = all.find(f => !json(f) && !media(f));
+  if (film) video.open(film);
   if (rules) await openRules(rules);
   if (subtitles) await open(subtitles);
 }
@@ -150,6 +178,13 @@ $('file').onchange = () => {
   take($('file').files);
   $('file').value = '';   // so that the same file, edited, can be picked again
 };
+$('add-video').onclick = () => $('video-file').click();
+$('video-file').onchange = () => {
+  const [picked] = $('video-file').files;
+  if (picked) video.open(picked);
+  $('video-file').value = '';
+};
+$('remove-video').onclick = () => video.close();
 $('example').onclick = () => {
   file = { name: 'The example', text: example, note: 'Made up, with problems on purpose.' };
   only = null;
@@ -216,7 +251,9 @@ async function openRules(picked) {
   const rules = await readRules(await picked.text(), `${picked.name} wasn't loaded. `);
   if (!rules) return;
   const values = JSON.parse(rules);
-  fill(Object.fromEntries(FIELDS.map(f => [f, values[f] == null ? '' : String(values[f])])));
+  // 5/6 is shown as 0.83333, not with all its decimals.
+  const shown = v => v == null ? '' : String(typeof v === 'number' && !Number.isInteger(v) ? Number(v.toPrecision(5)) : v);
+  fill(Object.fromEntries(FIELDS.map(f => [f, shown(values[f])])));
   loaded = fields();
   await rulesChanged();
 }

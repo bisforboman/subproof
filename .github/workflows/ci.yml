@@ -41,6 +41,9 @@ jobs:
         run: |
           dotnet publish src/Subproof.App -c Release -o out/publish
           touch out/publish/wwwroot/.nojekyll
+      # Makes the check's video.
+      - name: ffmpeg
+        run: command -v ffmpeg || { sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg; }
       # playwright-core drives the Chrome that the runner has; it downloads no browser.
       - name: Check the page in Chrome
         run: |

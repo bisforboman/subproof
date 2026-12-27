@@ -46,10 +46,20 @@ input[type=number], input[type=text] {
 }
 input:invalid { border-color: var(--bad); }
 
-#rules-error:empty { display: none; }
+#rules-error:empty, #status:empty, #video-error:empty { display: none; }
 .buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
 #rules-name { font-weight: 400; overflow-wrap: anywhere; }
-#rules-error, #status.error { color: var(--bad); font-weight: 600; }
+#rules-error, #video-error, #status.error { color: var(--bad); font-weight: 600; }
+/* The video stays in sight while the list scrolls, so that a problem picked further down is seen. */
+#player { position: sticky; top: 0; z-index: 1; margin: 0 -1rem; padding: .5rem 1rem 0; background: var(--bg); border-bottom: 1px solid var(--line); }
+#player video { display: block; width: 100%; max-height: 45vh; background: #000; }
+#player p { margin: 0; padding: .25rem 0; overflow-wrap: anywhere; }
+/* White with a dark edge, no box: the usual look of a subtitle on film. */
+video::cue { color: #fff; background: transparent; text-shadow: 0 0 3px #000, 0 1px 2px #000, 0 0 5px #000; font-family: system-ui, sans-serif; }
+button.link { min-height: 0; padding: 0 .25rem; border: 0; background: none; color: var(--accent); font-weight: 400; text-decoration: underline; }
+#problems button { min-height: 0; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-align: left; text-decoration: underline; justify-self: start; align-self: start; }
+#problems button time { color: inherit; }
+#problems li.shown { background: var(--panel); box-shadow: -.75rem 0 var(--panel), .75rem 0 var(--panel); }
 #summary.good { color: var(--good); }
 #file-line { margin: 0 0 .75rem; overflow-wrap: anywhere; }
 #kinds { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }

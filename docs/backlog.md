@@ -16,6 +16,10 @@ Next is in priority order. A finished item moves to `docs/backlog-done.md`.
   - Why: decides whether finding cuts in the browser is realistic for an episode
   - Status: Next
 
+- Subtitles after the video's end, and its frame rate
+  - Why: with the video added, both could be read from it instead of asked for
+  - Status: Next
+
 - Read the style guides in full and give each limit its source
   - Why: today's limits are second-hand, and the 12 frames beside a cut are a guess (docs/plan.md)
   - Status: Next
