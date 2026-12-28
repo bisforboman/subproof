@@ -21,7 +21,7 @@ const KINDS = {
   unreadable: ['Can\'t be read', p => `Not checked: no times that can be read on line ${p.line}, such as 00:00:01,000 --> 00:00:02,500`],
   noText: ['No text', () => 'No text'],
   endsBeforeItStarts: ['Ends before it starts', () => 'Ends when it starts, or before'],
-  tooFast: ['Too fast', p => `Too fast: ${over(p.value, 1)} characters per second, at most ${p.limit}`],
+  tooFast: ['Too fast', (p, fix) => `Too fast: ${over(p.value, 1)} characters per second, at most ${p.limit}${fix || p.excess == null ? '' : `. Cut ${count(p.excess, 'character')}, or make room for it to stay longer`}`],
   tooShort: ['Too short', p => `Too short: ${under(p.value, 3)} s on screen, at least ${under(p.limit, 3)}`],
   tooLong: ['Too long', p => `Too long: ${over(p.value, 2)} s on screen, at most ${p.limit}`],
   lineTooLong: ['Long lines', p => `Long line: ${p.value} characters, at most ${p.limit}`],
@@ -184,7 +184,7 @@ function show() {
         video.show({ start: from, end: kindOf(p) === 'overlap' ? Math.min(s.end, subtitles[p.next].end) : s.end });
       }
     };
-    li.append(when, element('strong', KINDS[kindOf(p)][1](p)), element('p', s.text || '(no text)'));
+    li.append(when, element('strong', KINDS[kindOf(p)][1](p, fix)), element('p', s.text || '(no text)'));
     if (fix) {
       const b = element('button', fix.text !== s.text ? 'Fix: break the lines again' : fix.start !== s.start ? `Fix: start at ${clock(fix.start)}` : `Fix: end at ${clock(fix.end)}`);
       b.type = 'button';

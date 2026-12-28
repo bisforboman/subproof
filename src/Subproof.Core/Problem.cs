@@ -40,4 +40,6 @@ public enum ProblemKind
 /// <summary>One problem: the subtitle's place in the list checked (from 0), what was measured and the limit it breaks.</summary>
 /// <param name="Next">For an overlap or a gap, the place of the subtitle that starts too soon.</param>
 /// <param name="Cut">For a cut, when it is, in seconds.</param>
-public sealed record Problem(ProblemKind Kind, int Index, double Value, double Limit, int? Next = null, double? Cut = null);
+/// <param name="Excess">For one too fast, the fewest characters to take out for it to pass as long as it is on screen now;
+/// null if that leaves none.</param>
+public sealed record Problem(ProblemKind Kind, int Index, double Value, double Limit, int? Next = null, double? Cut = null, int? Excess = null);

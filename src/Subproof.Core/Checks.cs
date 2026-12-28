@@ -58,8 +58,8 @@ public static partial class Checks
         }
         else
         {
-            if (rules.MaxCharactersPerSecond is double speed && characters > (speed * (seconds + Rounding)) + Epsilon)
-                problems.Add(new Problem(ProblemKind.TooFast, index, characters / seconds, speed));
+            if (rules.MaxCharactersPerSecond is double speed && (speed * (seconds + Rounding)) + Epsilon is var room && characters > room)
+                problems.Add(new Problem(ProblemKind.TooFast, index, characters / seconds, speed, Excess: room >= 1 ? characters - (int)room : null));
             if (rules.MinSeconds is double shortest && seconds + Rounding < shortest - Epsilon)
                 problems.Add(new Problem(ProblemKind.TooShort, index, seconds, shortest));
             if (rules.MaxSeconds is double longest && seconds - Rounding > longest + Epsilon)

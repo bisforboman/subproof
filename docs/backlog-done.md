@@ -55,3 +55,8 @@
     that can't be read, or comes before the first subtitle, is in the list by its line, isn't checked and stays in the
     file; FFmpeg takes such times for the text of the subtitle before. A block that has lost its times altogether is
     still read as that text, as FFmpeg does
+
+- Say how much to cut from a subtitle that is too fast and has no room
+  - Why: it has no automatic fix, so a person shortens it and wants to know by how much
+  - Status: Done 2026-12-28 (`Problem.Excess`): the fewest characters, for the time it is on screen now. Not said where
+    there is a fix, nor where the time is too short for even one character

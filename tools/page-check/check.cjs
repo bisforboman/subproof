@@ -339,6 +339,18 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
       await pick('good.srt', srt('Yes.'));
       await summary.filter({ hasText: 'No problems found' }).waitFor();
 
+      // Too fast with no room to stay longer: how much to cut, followed as the text is shortened.
+      await pick('tight.srt', Buffer.from('1\n00:00:01,000 --> 00:00:02,000\nNobody has lived here.\n\n2\n00:00:02,080 --> 00:00:04,000\nNo.\n'));
+      const tight = words => problems.filter({ hasText: `at most 17. Cut ${words}, or make room for it to stay longer` }).waitFor();
+      await tight('5 characters');
+      if (shots) await page.screenshot({ path: path.join(shots, `tight-${width}.png`), fullPage: true });
+      await page.getByRole('button', { name: 'Edit subtitle 1,' }).click();
+      await page.fill('#words', 'Nobody lived here.');
+      await tight('1 character');
+      await page.fill('#words', 'Nobody lives here');
+      await summary.filter({ hasText: 'No problems found' }).waitFor();
+      page.once('dialog', d => d.accept());
+
       // Windows-1252, as many older Swedish files are; and text that looks like HTML stays text.
       await pick('old.srt', Buffer.from('1\n00:00:01,000 --> 00:00:01,100\n\xC5r <img src=x onerror=boom()>\n', 'latin1'));
       await page.locator('#problems p', { hasText: 'År <img src=x onerror=boom()>' }).first().waitFor();
