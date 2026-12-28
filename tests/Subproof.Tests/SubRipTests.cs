@@ -51,7 +51,60 @@ public class SubRipTests
     [InlineData("1\n00:00:01,000 --> 00:00:02,000\nYes.\n\n2\n00:61:00,000 --> 00:62:00,000\nMinutes past 59.", "Line 6:")]
     [InlineData("1", "Line 1:")]
     public void Names_the_line_that_is_not_a_subtitle(string text, string line) =>
-        Assert.StartsWith(line, Assert.Throws<FormatException>(() => SubRip.Parse(text)).Message, StringComparison.Ordinal);
+        Assert.Equal(line, $"Line {Assert.Single(SubRip.Unreadable(text)).Line}:");
+
+    private const string Broken = "1\n00:00:01,000 --> 00:00:02,000\nOne\n\n2\n00:00:03,000 -> 00:00:04,000\nTwo\n\nmore\n\n3\n00:00:05,000 --> 00:00:06,000\nThree\n";
+
+    [Theory]
+    [InlineData("One\n\nmore", "One\n\nmore")]
+    [InlineData("One\n\n \n\nmore\n\nand more", "One\n\n \n\nmore\n\nand more")]
+    [InlineData("\nOne", "\nOne")]
+    [InlineData("One\n\n1984", "One\n\n1984")]
+    [InlineData("One\n\n1984\nmore", "One\n\n1984\nmore")]
+    [InlineData("One\n\n", "One")]
+    public void Keeps_text_after_a_blank_line(string written, string read)
+    {
+        string file = $"1\n00:00:01,000 --> 00:00:02,000\n{written}\n\n2\n00:00:03,000 --> 00:00:04,000\nTwo\n";
+        Assert.Equal([New(1, read), New(3, "Two")], SubRip.Parse(file));
+        Assert.Empty(SubRip.Unreadable(file));
+        Assert.Equal(file, SubRip.Update(file, SubRip.Parse(file)));
+    }
+
+    [Fact]
+    public void Reads_a_blank_line_between_the_number_and_the_times() =>
+        Assert.Equal([New(1, "One"), New(3, "Two")], SubRip.Parse("1\n00:00:01,000 --> 00:00:02,000\nOne\n\n2\n\n00:00:03,000 --> 00:00:04,000\nTwo\n"));
+
+    [Fact]
+    public void Changing_the_times_keeps_a_blank_line_and_changing_the_text_takes_it_out()
+    {
+        const string file = "1\n00:00:01,000 --> 00:00:02,000\nOne\n\nmore\n";
+        Assert.Equal("1\n00:00:03,000 --> 00:00:04,000\nOne\n\nmore\n", SubRip.Update(file, [New(3, "One\n\nmore")]));
+        Assert.Equal("1\n00:00:01,000 --> 00:00:02,000\nOne\nless\n", SubRip.Update(file, [New(1, "One\n\nless")]));
+    }
+
+    [Fact]
+    public void Leaves_out_what_it_cannot_read_and_reads_the_rest()
+    {
+        Assert.Equal([New(1, "One"), New(5, "Three")], SubRip.Parse(Broken));
+        Assert.Equal(new UnreadableBlock(6, 1, "2\n00:00:03,000 -> 00:00:04,000\nTwo\n\nmore"), Assert.Single(SubRip.Unreadable(Broken)));
+        Assert.Equal(new UnreadableBlock(1, 0, "By someone"), Assert.Single(SubRip.Unreadable("By someone\n\n" + TwoSubtitles)));
+        Assert.Equal(Two, SubRip.Parse("By someone\n\n" + TwoSubtitles));
+    }
+
+    [Fact]
+    public void Editing_keeps_what_it_cannot_read()
+    {
+        const string one = "1\n00:00:01,000 --> 00:00:02,000\nOne\n", two = "00:00:03,000 -> 00:00:04,000\nTwo\n\nmore\n", three = "00:00:05,000 --> 00:00:06,000\nThree\n";
+        Assert.Equal(Broken, SubRip.Update(Broken, SubRip.Parse(Broken)));
+        Assert.Equal("1\n" + two + "\n2\n" + three, SubRip.Replace(Broken, 0, 1, []));
+        Assert.Equal(one + "\n2\n" + two, SubRip.Replace(Broken, 1, 1, []));
+        Assert.Equal("1\n00:00:01,000 --> 00:00:02,000\nBoth\n\n2\n" + two, SubRip.Replace(Broken, 0, 2, [New(1, "Both")]));
+        Assert.Equal("1\n" + two, SubRip.Replace(Broken, 0, 2, []));
+        Assert.Equal(one + "\n2\n" + two + "\n3\n00:00:04,000 --> 00:00:05,000\nNew\n\n4\n" + three, SubRip.Replace(Broken, 1, 0, [New(4, "New")]));
+        string end = one + "\n2\n" + two;
+        Assert.Equal(end + "\n3\n00:00:07,000 --> 00:00:08,000\nNew\n", SubRip.Replace(end, 1, 0, [New(7, "New")]));
+        Assert.Equal("By someone\n\n1\n00:00:07,000 --> 00:00:08,000\nNew\n", SubRip.Replace("By someone\n", 0, 0, [New(7, "New")]).TrimEnd('\n') + "\n");
+    }
 
     [Fact]
     public void Writing_the_same_subtitles_changes_nothing()

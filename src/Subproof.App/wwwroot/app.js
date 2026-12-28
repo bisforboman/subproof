@@ -18,6 +18,7 @@ const under = (value, digits) => String(Math.floor(value * 10 ** digits + 1e-6) 
 const count = (n, word) => `${n} ${word}${Number(n) === 1 ? '' : 's'}`;
 
 const KINDS = {
+  unreadable: ['Can\'t be read', p => `Not checked: no times that can be read on line ${p.line}, such as 00:00:01,000 --> 00:00:02,500`],
   noText: ['No text', () => 'No text'],
   endsBeforeItStarts: ['Ends before it starts', () => 'Ends when it starts, or before'],
   tooFast: ['Too fast', p => `Too fast: ${over(p.value, 1)} characters per second, at most ${p.limit}`],
@@ -117,7 +118,7 @@ async function check() {
   $('status').textContent = '';
   result = answer;
   video.subtitles(result.subtitles);
-  if (only && !result.problems.some(p => p.kind.toLowerCase() === only.toLowerCase())) only = null;
+  if (only && !all().some(({ p }) => kindOf(p) === only)) only = null;
   show();
 }
 
@@ -126,9 +127,15 @@ const inForce = rules => rate ? JSON.stringify({ ...JSON.parse(rules), frameRate
 
 const kindOf = problem => problem.kind[0].toLowerCase() + problem.kind.slice(1);
 
+// Every problem with its fix, if it has one, and what couldn't be read, in the file's order.
+const all = () => [
+  ...result.unreadable.map(u => ({ p: { ...u, kind: 'unreadable' }, at: u.before - 0.5 })),
+  ...result.problems.map((p, i) => ({ p, fix: result.fixes[i], at: p.index })),
+].sort((a, b) => a.at - b.at);
+
 function show() {
   line.draw();
-  const { subtitles, problems, fixes } = result, fixable = fixes.filter(Boolean).length;
+  const { subtitles, fixes } = result, problems = all(), fixable = fixes.filter(Boolean).length;
   $('result').hidden = false;
   $('summary').className = problems.length ? '' : 'good';
   $('summary').textContent = problems.length ? count(problems.length, 'problem') : 'No problems found';
@@ -141,7 +148,7 @@ function show() {
   showEditor();
 
   const totals = new Map();
-  for (const p of problems) totals.set(kindOf(p), (totals.get(kindOf(p)) ?? 0) + 1);
+  for (const { p } of problems) totals.set(kindOf(p), (totals.get(kindOf(p)) ?? 0) + 1);
   const chip = (kind, words) => {
     const b = element('button', words);
     b.type = 'button';
@@ -157,8 +164,13 @@ function show() {
     ? [chip(null, 'All'), ...Object.keys(KINDS).filter(k => totals.has(k)).map(k => chip(k, `${KINDS[k][0]} (${totals.get(k)})`))]
     : []);
 
-  $('problems').replaceChildren(...problems.map((p, i) => [p, fixes[i]]).filter(([p]) => !only || kindOf(p) === only).map(([p, fix]) => {
-    const li = document.createElement('li'), s = subtitles[p.index], when = document.createElement('button');
+  $('problems').replaceChildren(...problems.filter(({ p }) => !only || kindOf(p) === only).map(({ p, fix }) => {
+    const li = document.createElement('li');
+    if (kindOf(p) === 'unreadable') {
+      li.append(element('span', `Line ${p.line}`), element('strong', KINDS.unreadable[1](p)), element('p', p.text));
+      return li;
+    }
+    const s = subtitles[p.index], when = document.createElement('button');
     li.dataset.place = p.index;
     li.classList.toggle('shown', p.index === selected);
     when.type = 'button';
@@ -337,10 +349,10 @@ $('fix-all').onclick = async () => {
   keepWords();
   await editing;
   if (!result) return;
-  const before = result.problems.length;
+  const before = all().length;
   await change(async (net, text) => net.FixAll(text, inForce(await readRules()), cuts));
   if (!result) return;
-  const left = result.problems.length;
+  const left = all().length;
   $('edit-note').textContent = `${count(before - left, 'problem')} fixed.${left ? ` ${left} left for you to decide.` : ''}`;
   $('summary').focus({ preventScroll: true });
 };
