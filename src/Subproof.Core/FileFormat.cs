@@ -12,6 +12,9 @@ internal abstract class FileFormat
     /// <summary>A time as written in the file; without hours only where the format can leave them out and there are none.</summary>
     public abstract string Clock(TimeSpan time, bool hours);
 
+    /// <summary>Whether times that can be read aren't written in the format's usual way.</summary>
+    public virtual bool IsOdd(Match times) => false;
+
     /// <summary>Whether the subtitles are numbered, so that one put in gets a number and the others follow.</summary>
     public abstract bool Numbers(IReadOnlyList<Block> subtitles);
 

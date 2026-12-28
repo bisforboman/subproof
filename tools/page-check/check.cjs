@@ -424,6 +424,18 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
       const kept = await readFile(await partly.path(), 'utf8');
       assert.ok(kept.includes('\nOne more\n\n2\n00:00:04,000 -> 00:00:06,000\n<b>Two</b>\n\n3\n'), kept);
 
+      // Times that can be read but aren't written in the usual way: said, and written so, one or all.
+      const odd = '1\n0:0:1,000 --> 0:0:3,000\nOne\n\n2\n00:00:58,000 --> 00:00:60,000\nTwo\n';
+      await pick('odd.srt', Buffer.from(odd));
+      await summary.filter({ hasText: '2 problems' }).waitFor();
+      assert.match((await problems.allTextContents())[0], /^Times not written as 00:00:00,000/);
+      if (shots) await page.screenshot({ path: `${shots}/odd-${width}.png`, fullPage: true });
+      await page.click('#problems button:text-is("Fix: write 00:00:01,000 --> 00:00:03,000")');
+      await summary.filter({ hasText: '1 problem' }).waitFor();
+      await page.click('#fix-all');
+      await summary.filter({ hasText: 'No problems found' }).waitFor();
+      assert.equal((await fetched()).toString(), odd.replace('0:0:1,000 --> 0:0:3,000', '00:00:01,000 --> 00:00:03,000').replace('00:00:60,000', '00:01:00,000'));
+
       await pick('broken.srt', Buffer.from('not a subtitle'));
       await page.locator('#status.error', { hasText: 'Line 1:' }).waitFor();
       assert.equal(await page.isVisible('#result'), false);

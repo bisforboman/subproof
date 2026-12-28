@@ -81,5 +81,10 @@
   - Status: Done 2026-12-28 (`FFmpegTests`, which runs ffprobe). It found four faults in ours, now mended: a SubRip
     subtitle with no blank line before it was read as the text of the one before; a number such as "2." made what follows
     unreadable; \r\r\n put a blank line after every line; and a form feed or a Unicode line separator was taken for a
-    line's end. The differences left are on purpose and stand in the tests, each with its reason. Times FFmpeg reads
-    but we list as unreadable: 0:0:1,000, 00:00:60,000, and 00:00:01,5, which it takes for 5 ms
+    line's end. The differences left are on purpose and stand in the tests, each with its reason. 00:00:01,5,
+    which FFmpeg takes for 5 ms, is listed as unreadable
+
+- Read SubRip times that can only mean one time, and say they aren't written in the usual way
+  - Why: 0:0:1,000 and 00:00:60,000 left their subtitles unchecked (docs/decisions/2026-12-28-odd-times.md)
+  - Status: Done 2026-12-28 (`SubtitleFile.OddTimes`, `WriteOddTimes`). The fix writes the same times the usual way;
+    where nobody makes it, they stay as they are in the file

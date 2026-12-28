@@ -20,4 +20,5 @@ drop the file on the page. [An example](rules-example.json).
 - `null` turns a check off. `frameRate` can't be null.
 - A name that isn't in the table is refused, so a misspelt rule doesn't go unnoticed.
 - `//` comments are allowed.
-- Overlaps, and subtitles that end before they start, are always reported.
+- Overlaps, subtitles that end before they start, and SubRip times not written in the usual way (`0:0:1,000`,
+  `00:00:60,000`) are always reported.

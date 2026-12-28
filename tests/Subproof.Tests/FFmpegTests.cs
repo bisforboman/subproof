@@ -31,6 +31,7 @@ public class FFmpegTests
     [InlineData("\uFEFFWEBVTT - title\r\nKind: captions\r\n\r\nintro\r\n[1] line:0\r\nOne\r\n\r\n2\r\n[3]\r\nTwo")]
     [InlineData("WEBVTT\n\nNOTE by someone\nmore\n\n00:01.000 --> 00:02.000\nOne\n \nmore\n\nNOTE\n\n[3]\n\n[5]\nThree\n")]
     [InlineData("WEBVTT\n\n[1]\nOne\fmore\u0085and\u2028more\n")]
+    [InlineData("1\n0:0:1,000 --> 0:0:2,000\nOne\n\n2\n00:00:59,000 --> 00:00:60,000\nTwo\n\n3\n00:61:00,000 --> 00:62:00,000\nThree\n")]
     public void Reads_as_FFmpeg_does(string file)
     {
         file = WithTimes(file);
@@ -77,8 +78,6 @@ public class FFmpegTests
     [InlineData("1\n[1]\nOne\n\n#2\n[3]\nTwo\n", "1000+1000 One | 3000+1000 Two", "1000+1000 One\n#2 | 3000+1000 Two", "#2")]
     [InlineData("By someone\n\n1\n[1]\nOne\n", "1000+1000 One", "1000+1000 One", "By someone")]
     [InlineData("1\n00:00:01,5 --> 00:00:02,5\nOne\n", "", "1005+1000 One", "1\n00:00:01,5 --> 00:00:02,5\nOne")]
-    [InlineData("1\n0:0:1,000 --> 0:0:2,000\nOne\n", "", "1000+1000 One", "1\n0:0:1,000 --> 0:0:2,000\nOne")]
-    [InlineData("1\n00:00:59,000 --> 00:00:60,000\nOne\n", "", "59000+1000 One", "1\n00:00:59,000 --> 00:00:60,000\nOne")]
     [InlineData("WEBVTT\n\n[1]\nOne\n\nmore\n", "1000+1000 One", "1000+1000 One", "more")]
     public void Says_what_it_cannot_read_where_FFmpeg_does_not(string file, string here, string ffmpeg, string unreadable)
     {
