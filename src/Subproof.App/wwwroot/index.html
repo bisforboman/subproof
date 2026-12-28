@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Subproof: check subtitles in the browser</title>
-  <meta name="description" content="Finds subtitles that are too fast, too long or overlapping in an SRT file. The file never leaves your device.">
+  <meta name="description" content="Finds subtitles that are too fast, too long or overlapping in an SRT or WebVTT file. The file never leaves your device.">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
   <script type="module" src="app.js"></script>
@@ -16,8 +16,8 @@
   </header>
   <main>
     <div id="drop">
-      <input type="file" id="file" accept=".srt,.json,.shotchanges,application/x-subrip">
-      <label for="file"><strong>Choose an SRT file</strong><span>or drop it anywhere on the page, with its video if you like</span></label>
+      <input type="file" id="file" accept=".srt,.vtt,text/vtt,.json,.shotchanges,application/x-subrip">
+      <label for="file"><strong>Choose an SRT or WebVTT file</strong><span>or drop it anywhere on the page, with its video if you like</span></label>
       <div class="buttons">
         <button type="button" id="add-video" class="quiet">Add the video</button>
         <button type="button" id="example" class="quiet">Try an example</button>
@@ -101,7 +101,7 @@
       </div>
     </section>
   </main>
-  <footer><p class="note">Early version. It reads, checks and corrects SRT. The cuts are found by
+  <footer><p class="note">Early version. It reads, checks and corrects SRT and WebVTT. The cuts are found by
     <a href="https://bisforboman.github.io/shotdetector-web/">shotdetector-web</a>, in your browser too.
     <a href="https://github.com/bisforboman/subproof">Source and plan</a></p></footer>
 </body>

@@ -23,17 +23,18 @@ What it is to be, in which order, and the limits: docs/plan.md. The work: docs/b
 
 ## Layout
 
-- `src/Subproof.Core`: `Subtitle`, `SubRip` (reads .srt), `Rules` (the limits, and as a JSON file: docs/rules.md),
+- `src/Subproof.Core`: `Subtitle`, `SubtitleFile` (reads and writes .srt and .vtt; what differs
+  between them is in `SubRip` and `WebVtt`), `Rules` (the limits, and as a JSON file: docs/rules.md),
   `Checks` (`Run` gives the `Problem`s under them; the cuts
   are given to it).
 - `src/Subproof.App`: the page. `wwwroot/` (plain HTML, CSS and JavaScript) and `Api`, the .NET it calls on browser-wasm
   (published without the wasm-tools workload). Text from a file goes into the page as text, never as HTML.
-  `player.js` (the video, the subtitles as its text track), `timeline.js` (canvas; the selected
+  `encoding.js` (the file's bytes as text and back), `player.js` (the video, the subtitles as its text track), `timeline.js` (canvas; the selected
   subtitle's edges dragged), `sound.js` (the waveform; an MP4's AAC
   read on its own), `cuts.js` (shotdetector-web's live worker finds the cuts: its messages are that project's internals,
   so page-check, which runs it, is what tells when they change).
 - Editing: `Fixes` (Core) offers a fix only if it takes its problem away and neither makes another nor makes one worse;
-  `SubRip.Update` writes only what differs, `SubRip.Replace` puts
+  `SubtitleFile.Update` writes only what differs, `SubtitleFile.Replace` puts
   subtitles in or takes them out (and numbers the file again), with `Edits` deciding their times and text. The page's truth is the file's text (`file.text` in `app.js`): every change goes
   through `change()`, one after another, and undo is the texts before.
 - `tests/Subproof.Tests`: xunit.

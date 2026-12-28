@@ -78,7 +78,7 @@ public static partial class Fixes
     // lines are each somebody's.
     internal static string? Wrap(string text, Rules rules)
     {
-        if (text.Split('\n').Any(line => Dash().IsMatch(line)))
+        if (text.Split('\n').Any(line => Dash().IsMatch(line)) || Voice().IsMatch(text))
             return null;
         string[] words = [.. Words().Matches(text).Select(m => m.Value)];
         int[] lengths = [.. words.Select(w => Checks.LineLengths(w).Sum())];
@@ -129,4 +129,8 @@ public static partial class Fixes
 
     [GeneratedRegex(@"^\s*(?:<[^>]*>|\{\\[^}]*\}|\s)*[-\u2010-\u2015]")]
     private static partial Regex Dash();
+
+    // WebVTT's way to say who speaks, on another line than the first.
+    [GeneratedRegex(@"\n\s*<v[\s.]", RegexOptions.IgnoreCase)]
+    private static partial Regex Voice();
 }

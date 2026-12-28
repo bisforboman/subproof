@@ -26,8 +26,26 @@ public class ChecksTests
     public void Reading_speed_over_the_limit_is_too_fast()
     {
         var problem = Assert.Single(Checks.Run([At(0, 2000, Letters(35))], Starting));
-        Assert.Equal(new Problem(ProblemKind.TooFast, 0, 17.5, 17), problem);
+        Assert.Equal(new Problem(ProblemKind.TooFast, 0, 17.5, 17, Excess: 1), problem);
     }
+
+    [Theory]
+    [InlineData(2000, 50, 16)]
+    [InlineData(1990, 50, 17)] // 33.8 characters, so 33
+    [InlineData(1999, 50, 16)] // 34 but for the rounding
+    [InlineData(58, 2, 1)] // one character, just
+    public void Too_fast_says_the_fewest_characters_to_cut(int milliseconds, int characters, int excess)
+    {
+        Subtitle Of(int count) => At(0, milliseconds, Letters(count));
+        ProblemKind[] Left(int count) => [.. Kinds(Of(count)).Where(k => k == ProblemKind.TooFast)];
+        Assert.Equal(excess, Checks.Run([Of(characters)], Starting).Single(p => p.Kind == ProblemKind.TooFast).Excess);
+        Assert.Empty(Left(characters - excess));
+        Assert.Single(Left(characters - excess + 1));
+    }
+
+    [Fact]
+    public void Too_fast_for_any_text_says_no_number() =>
+        Assert.Null(Checks.Run([At(0, 57)], Starting).Single(p => p.Kind == ProblemKind.TooFast).Excess);
 
     [Fact]
     public void A_line_break_is_not_read_but_a_space_is()

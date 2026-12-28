@@ -58,8 +58,8 @@ public static partial class Checks
         }
         else
         {
-            if (rules.MaxCharactersPerSecond is double speed && characters > (speed * (seconds + Rounding)) + Epsilon)
-                problems.Add(new Problem(ProblemKind.TooFast, index, characters / seconds, speed));
+            if (rules.MaxCharactersPerSecond is double speed && (speed * (seconds + Rounding)) + Epsilon is var room && characters > room)
+                problems.Add(new Problem(ProblemKind.TooFast, index, characters / seconds, speed, Excess: room >= 1 ? characters - (int)room : null));
             if (rules.MinSeconds is double shortest && seconds + Rounding < shortest - Epsilon)
                 problems.Add(new Problem(ProblemKind.TooShort, index, seconds, shortest));
             if (rules.MaxSeconds is double longest && seconds - Rounding > longest + Epsilon)
@@ -113,6 +113,7 @@ public static partial class Checks
         }
     }
 
-    [GeneratedRegex(@"</?(?:i|b|u|s|font)(?:\s[^>]*)?>|\{\\[^}]*\}", RegexOptions.IgnoreCase)]
-    private static partial Regex Tags();
+    // SubRip's and WebVTT's, whose names can have a class (<c.yellow>), and its times inside a text (<00:01.500>).
+    [GeneratedRegex(@"</?(?:i|b|u|s|font|c|v|lang|ruby|rt)(?:[\s.][^>]*)?>|<(?:[0-9]+:)?[0-9]{2}:[0-9]{2}\.[0-9]{3}>|\{\\[^}]*\}", RegexOptions.IgnoreCase)]
+    internal static partial Regex Tags();
 }

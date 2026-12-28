@@ -4,22 +4,8 @@ Next is in priority order. A finished item moves to `docs/backlog-done.md`.
 
 ## Next
 
-- Say how much to cut from a subtitle that is too fast and has no room
-  - Why: it has no automatic fix, so a person shortens it and wants to know by how much
-  - Status: Next
-
-- WebVTT
-  - Why: step 1 of the plan
-  - Status: Next
-
-- Compare SubRip.Parse with FFmpeg's reading of the same files
+- Compare SubtitleFile.Parse with FFmpeg's reading of the same files
   - Why: the plan's reference for reading; blank lines inside a text and odd numbering are where readers differ
-  - Status: Next
-
-- Download in the encoding the file came in
-  - Why: the plan says subtitles nobody edited come out exactly as they went in, but the download is always UTF-8 without
-    a byte order mark, also for a UTF-16 file or a Windows-1252 one (there the page says so), and mixed line endings
-    become one kind
   - Status: Next
 
 - The video's frame rate without finding the cuts

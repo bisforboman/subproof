@@ -1,7 +1,8 @@
 // The page: reads the file, asks .NET (Api.cs) to check it and shows the problems. Text from the file only ever goes
 // in as text, never as HTML.
 import { example } from './example.js';
-import { player } from './player.js';
+import { decode, encode } from './encoding.js';
+import { player, withoutTags } from './player.js';
 import { findCuts, parseCuts, writeCuts } from './cuts.js';
 import { readSound } from './sound.js';
 import { timeline } from './timeline.js';
@@ -18,10 +19,10 @@ const under = (value, digits) => String(Math.floor(value * 10 ** digits + 1e-6) 
 const count = (n, word) => `${n} ${word}${Number(n) === 1 ? '' : 's'}`;
 
 const KINDS = {
-  unreadable: ['Can\'t be read', p => `Not checked: no times that can be read on line ${p.line}, such as 00:00:01,000 --> 00:00:02,500`],
+  unreadable: ['Can\'t be read', p => `Not checked: no times that can be read on line ${p.line}, such as ${result.times}`],
   noText: ['No text', () => 'No text'],
   endsBeforeItStarts: ['Ends before it starts', () => 'Ends when it starts, or before'],
-  tooFast: ['Too fast', p => `Too fast: ${over(p.value, 1)} characters per second, at most ${p.limit}`],
+  tooFast: ['Too fast', (p, fix) => `Too fast: ${over(p.value, 1)} characters per second, at most ${p.limit}${fix || p.excess == null ? '' : `. Cut ${count(p.excess, 'character')}, or make room for it to stay longer`}`],
   tooShort: ['Too short', p => `Too short: ${under(p.value, 3)} s on screen, at least ${under(p.limit, 3)}`],
   tooLong: ['Too long', p => `Too long: ${over(p.value, 2)} s on screen, at most ${p.limit}`],
   lineTooLong: ['Long lines', p => `Long line: ${p.value} characters, at most ${p.limit}`],
@@ -41,7 +42,7 @@ const api = (async () => {
 })();
 api.catch(() => fail('The checker couldn\'t be loaded. Reload the page to try again.'));
 
-let file = null;   // { name, text, note, saved (the text as opened or last downloaded), original, past: [{ text, typed, selected }] }
+let file = null;   // { name, text, encoding, note, saved (the text as opened or last downloaded), original, past: [{ text, typed, selected }] }
 let selected = null;   // the place of the subtitle in the editor
 let result = null;
 let only = null;   // the one kind shown, or null for all
@@ -113,7 +114,7 @@ async function check() {
     return;
   }
   if (mine !== turn) return;
-  if (answer.error) return fail(`${file.name} isn't an SRT file this page can read. ${answer.error}`);
+  if (answer.error) return fail(`${file.name} isn't an SRT or WebVTT file this page can read. ${answer.error}`);
   if (!answer.subtitles.length) return fail(`${file.name} has no subtitles in it.`);
   $('status').textContent = '';
   result = answer;
@@ -184,7 +185,7 @@ function show() {
         video.show({ start: from, end: kindOf(p) === 'overlap' ? Math.min(s.end, subtitles[p.next].end) : s.end });
       }
     };
-    li.append(when, element('strong', KINDS[kindOf(p)][1](p)), element('p', s.text || '(no text)'));
+    li.append(when, element('strong', KINDS[kindOf(p)][1](p, fix)), element('p', s.text || '(no text)'));
     if (fix) {
       const b = element('button', fix.text !== s.text ? 'Fix: break the lines again' : fix.start !== s.start ? `Fix: start at ${clock(fix.start)}` : `Fix: end at ${clock(fix.end)}`);
       b.type = 'button';
@@ -302,7 +303,7 @@ function showEditor() {
   $('end-time').textContent = clock(s.end);
   $('merge').disabled = selected === result.subtitles.length - 1;
   $('delete').disabled = result.subtitles.length === 1;
-  const visible = [...s.text.replace(/<\/?(i|b|u|s|font)(\s[^>]*)?>|\{\\[^}]*\}/gi, '').split('\n').map(l => l.trim()).join('')].length;
+  const visible = [...withoutTags(s.text).split('\n').map(l => l.trim()).join('')].length;
   $('figures').textContent = s.end > s.start ? `${(s.end - s.start).toFixed(2)} s, ${(visible / (s.end - s.start)).toFixed(1)} characters/s` : '';
   if (document.activeElement !== $('words') || $('words').dataset.place !== String(selected)) $('words').value = s.text;
   $('words').dataset.place = selected;
@@ -370,8 +371,11 @@ $('undo').onclick = $('editor-undo').onclick = async () => {
 $('download').onclick = async () => {
   keepWords();
   await editing;
-  download(file.text, `${file.name === EXAMPLE ? 'example' : file.name.replace(/\.srt$/i, '')}.fixed.srt`, 'application/x-subrip');
+  const { bytes, missing } = encode(file.text, file.encoding);
+  const [, name, type = '.srt'] = file.name === EXAMPLE ? ['', 'example'] : file.name.match(/^(.*?)(\.srt|\.vtt)?$/i);
+  download(bytes, `${name}.fixed${type}`, isVtt(file.text) ? 'text/vtt' : 'application/x-subrip');
   file.saved = file.text;
+  if (missing.length) $('edit-note').textContent = `Downloaded as UTF-8, since ${file.encoding.name} doesn't have ${missing.join(' ')}`;
 };
 
 const unsaved = () => file && file.text !== file.saved;
@@ -382,25 +386,14 @@ async function replaceFile(next) {
   keepWords();
   await editing;
   if (unsaved() && !confirm(`Your changes to ${file.name} aren't downloaded. Open ${next.name} without them?`)) return;
-  file = { ...next, original: next.text, saved: next.text, past: [] };
+  file = { original: next.text, ...next, saved: next.text, past: [] };
   only = null;
   $('edit-note').textContent = '';
   pickSubtitle(null);
   await check();
 }
 
-// SRT files don't say their encoding: UTF-16 has a mark, UTF-8 is recognised by being valid, and what is left is taken
-// as Windows-1252, the usual one in western Europe.
-function decode(bytes) {
-  const [a, b] = bytes;
-  if (a === 0xFF && b === 0xFE) return { text: new TextDecoder('utf-16le').decode(bytes), note: '' };
-  if (a === 0xFE && b === 0xFF) return { text: new TextDecoder('utf-16be').decode(bytes), note: '' };
-  try {
-    return { text: new TextDecoder('utf-8', { fatal: true }).decode(bytes), note: '' };
-  } catch {
-    return { text: new TextDecoder('windows-1252').decode(bytes), note: 'Not UTF-8, so read as Windows-1252: check that letters such as å and é look right. The download is UTF-8.' };
-  }
-}
+const isVtt = text => /^WEBVTT(?:[ \t\r\n]|$)/.test(text);
 
 async function open(picked) {
   if (!picked) return;
@@ -411,7 +404,14 @@ async function open(picked) {
   } catch {
     return fail(`${picked.name} couldn't be read.`);
   }
-  await replaceFile({ name: picked.name, ...decode(bytes) });
+  const { text, encoding } = decode(bytes);
+  const next = { name: picked.name, text, encoding, note: encoding.name === 'Windows-1252' ? 'Not UTF-8, so read as Windows-1252: check that letters such as å and é look right.' : '' };
+  if (isVtt(text) && encoding.name !== 'UTF-8') {
+    next.note = `WebVTT has to be UTF-8, and this file is ${encoding.name}: check that letters such as å and é look right. The download is UTF-8.`;
+    next.encoding = { name: 'UTF-8', mark: false };
+    next.original = null;   // so that it can be downloaded as it is
+  } else if (!isVtt(text) && /\.vtt$/i.test(picked.name)) next.note += ' Checked as SRT: a WebVTT file has to begin with WEBVTT, and players refuse this one.';
+  await replaceFile(next);
 }
 
 // Files dropped or picked: rules (.json) first, so that subtitles with them are checked under them.
@@ -544,15 +544,15 @@ $('save-cuts').onclick = () => download(writeCuts(cuts), `${(film?.name ?? 'cuts
 $('closer').onclick = () => line.zoom(-1);
 $('wider').onclick = () => line.zoom(1);
 
-function download(text, name, type) {
+function download(content, name, type) {
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([text], { type }));
+  link.href = URL.createObjectURL(new Blob([content], { type }));
   link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 }
 
-$('example').onclick = () => replaceFile({ name: EXAMPLE, text: example, note: 'Made up, with problems on purpose.' });
+$('example').onclick = () => replaceFile({ name: EXAMPLE, text: example, encoding: { name: 'UTF-8', mark: false }, note: 'Made up, with problems on purpose.' });
 
 let depth = 0;
 const files = e => e.dataTransfer?.types.includes('Files');

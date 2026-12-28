@@ -339,10 +339,76 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
       await pick('good.srt', srt('Yes.'));
       await summary.filter({ hasText: 'No problems found' }).waitFor();
 
+      // Too fast with no room to stay longer: how much to cut, followed as the text is shortened.
+      await pick('tight.srt', Buffer.from('1\n00:00:01,000 --> 00:00:02,000\nNobody has lived here.\n\n2\n00:00:02,080 --> 00:00:04,000\nNo.\n'));
+      const tight = words => problems.filter({ hasText: `at most 17. Cut ${words}, or make room for it to stay longer` }).waitFor();
+      await tight('5 characters');
+      if (shots) await page.screenshot({ path: path.join(shots, `tight-${width}.png`), fullPage: true });
+      await page.getByRole('button', { name: 'Edit subtitle 1,' }).click();
+      await page.fill('#words', 'Nobody lived here.');
+      await tight('1 character');
+      await page.fill('#words', 'Nobody lives here');
+      await summary.filter({ hasText: 'No problems found' }).waitFor();
+      page.once('dialog', d => d.accept());
+
       // Windows-1252, as many older Swedish files are; and text that looks like HTML stays text.
       await pick('old.srt', Buffer.from('1\n00:00:01,000 --> 00:00:01,100\n\xC5r <img src=x onerror=boom()>\n', 'latin1'));
       await page.locator('#problems p', { hasText: 'År <img src=x onerror=boom()>' }).first().waitFor();
       assert.match(await page.textContent('#file-line'), /Windows-1252/);
+
+      // The download is in the file's own encoding, with its mark and its lines' own endings; UTF-8 where it can't be.
+      const mixed = '1\r\n00:00:01,000 --> 00:00:01,500\nÅh…\r\n\n2\n00:00:04,000 --> 00:00:06,000\r\n“Två”\r\n', longer = mixed.replace('01,500', '01,833');
+      const wide = text => Buffer.from(`\uFEFF${text}`, 'utf16le');
+      const old = text => Buffer.from([...text].map(c => ({ '…': 0x85, '“': 0x93, '”': 0x94 })[c] ?? c.charCodeAt(0)));
+      const fetched = async () => {
+        const [d] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
+        return readFile(await d.path());
+      };
+      for (const [name, bytes] of Object.entries({ utf8: Buffer.from, marked: t => Buffer.from(`\uFEFF${t}`), utf16le: wide, utf16be: t => wide(t).swap16(), windows: old })) {
+        await pick(`${name}.srt`, bytes(mixed));
+        await page.locator('#file-line', { hasText: `${name}.srt` }).waitFor();
+        await page.click('#fix-all');
+        await summary.filter({ hasText: 'No problems found' }).waitFor();
+        assert.deepEqual(await fetched(), bytes(longer), name);
+      }
+      await pick('song.srt', old('1\n00:00:01,000 --> 00:00:01,500\nÅh…\n'));
+      await page.locator('#file-line', { hasText: 'song.srt' }).waitFor();
+      await page.getByRole('button', { name: 'Edit subtitle 1,' }).click();
+      await page.fill('#words', '♪ Åh…');
+      await page.locator('#problems p', { hasText: '♪ Åh…' }).first().waitFor();
+      assert.equal((await fetched()).toString(), '1\n00:00:01,000 --> 00:00:01,500\n♪ Åh…\n');
+      assert.equal(await page.textContent('#edit-note'), "Downloaded as UTF-8, since Windows-1252 doesn't have ♪");
+
+      // WebVTT: read as the browser itself reads it, placed as it says, and written back with its header and comments.
+      const vtt = 'WEBVTT made up\nKind: x\n\nSTYLE\n::cue { color: lime }\n\nintro\n00:01.000 --> 00:03.000 line:0 position:20%,line-left size:50% align:left\n<v Bo>Tom &amp; <i>Åsa</i> &lt; <c.loud>5</c>\n\nNOTE a\ncomment\n\n00:03.500 --> 00:05.000 line:70% align:wrong\n<ruby>One<rt>1</rt></ruby> 1&nbsp;<x>\n00:05.200 --> 00:06.500\nRight after\n\nlost\n\n00:07,000 --> 00:08,000\nComma\n\n00:00:09.000 --> 00:00:09.300\nShort <00:09.100>one\n';
+      const native = await page.evaluate(async text => {
+        const v = document.createElement('video'), t = document.createElement('track');
+        t.src = URL.createObjectURL(new Blob([text], { type: 'text/vtt' }));
+        v.append(t);
+        t.track.mode = 'hidden';
+        await new Promise((done, failed) => { t.onload = done; t.onerror = failed; });
+        window.seen = track => [...track.cues].map(c => [c.startTime, c.endTime, c.getCueAsHTML().textContent, c.line, c.snapToLines, c.position, c.size, c.align]);
+        return window.seen(t.track);
+      }, vtt);
+      assert.equal(native.length, 4);
+      await pick('made-up.vtt', Buffer.from(vtt));
+      await page.locator('#file-line', { hasText: 'made-up.vtt, 4 subtitles' }).waitFor();
+      const ours = await page.evaluate(() => window.seen(document.getElementById('video').textTracks[0]));
+      native[1][2] += '<x>';   // a tag it doesn't know isn't seen in a browser; here it is text
+      assert.deepEqual(ours, native);
+      assert.deepEqual((await problems.allTextContents()).map(t => t.split(':')[0]), ['Not checked', 'Not checked', 'Too fast', 'Too short']);
+      assert.match(await problems.first().textContent(), /line 19, such as 00:00:01\.000 --> /);
+      if (shots) await page.screenshot({ path: path.join(shots, `vtt-${width}.png`), fullPage: true });
+      await page.click('#fix-all');
+      await summary.filter({ hasText: '2 problems' }).waitFor();
+      const [vttFile] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
+      assert.equal(vttFile.suggestedFilename(), 'made-up.fixed.vtt');
+      assert.equal(await readFile(await vttFile.path(), 'utf8'), vtt.replace('00:00:09.300', '00:00:09.833'));
+      await pick('old.vtt', old('WEBVTT\n\n00:01.000 --> 00:02.000\nÅh…\n'));
+      await page.locator('#file-line', { hasText: 'WebVTT has to be UTF-8' }).waitFor();
+      assert.equal((await fetched()).toString(), 'WEBVTT\n\n00:01.000 --> 00:02.000\nÅh…\n');
+      await pick('wrong.vtt', srt('Yes.'));
+      await page.locator('#file-line', { hasText: 'has to begin with WEBVTT' }).waitFor();
 
       // A blank line inside a text, and a part that can't be read: said, the rest checked, and kept in the download.
       const broken = '1\n00:00:01,000 --> 00:00:03,000\nOne\n\nmore\n\n2\n00:00:04,000 -> 00:00:06,000\n<b>Two</b>\n\n3\n00:00:07,000 --> 00:00:07,100\nThree\n';
