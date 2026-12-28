@@ -31,7 +31,7 @@ What it is to be, in which order, and the limits: docs/plan.md. The work: docs/b
   (published without the wasm-tools workload). Text from a file goes into the page as text, never as HTML.
   `encoding.js` (the file's bytes as text and back), `player.js` (the video, the subtitles as its text track), `timeline.js` (canvas; the selected
   subtitle's edges dragged), `sound.js` (the waveform; an MP4's AAC
-  read on its own), `cuts.js` (shotdetector-web's live worker finds the cuts: its messages are that project's internals,
+  read on its own), `mp4.js` (an MP4's tables; the frame rate), `cuts.js` (shotdetector-web's live worker finds the cuts: its messages are that project's internals,
   so page-check, which runs it, is what tells when they change).
 - Editing: `Fixes` (Core) offers a fix only if it takes its problem away and neither makes another nor makes one worse;
   `SubtitleFile.Update` writes only what differs, `SubtitleFile.Replace` puts
