@@ -35,15 +35,15 @@ jobs:
         run: dotnet tool run bro format Subproof.slnx --verify-no-changes --no-restore
       - name: Build
         run: dotnet build Subproof.slnx -c Release --no-restore -warnaserror
+      # Its reading of subtitles is compared with ours in the tests, and it makes the page check's video.
+      - name: ffmpeg
+        run: command -v ffmpeg || { sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg; }
       - name: Test
         run: dotnet test Subproof.slnx -c Release --no-build
       - name: Publish the page
         run: |
           dotnet publish src/Subproof.App -c Release -o out/publish
           touch out/publish/wwwroot/.nojekyll
-      # Makes the check's video.
-      - name: ffmpeg
-        run: command -v ffmpeg || { sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg; }
       # playwright-core drives the Chrome that the runner has; it downloads no browser.
       - name: Check the page in Chrome
         run: |

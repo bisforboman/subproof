@@ -74,6 +74,29 @@ public class SubtitleFileTests
     public void Reads_a_blank_line_between_the_number_and_the_times() =>
         Assert.Equal([New(1, "One"), New(3, "Two")], SubtitleFile.Parse("1\n00:00:01,000 --> 00:00:02,000\nOne\n\n2\n\n00:00:03,000 --> 00:00:04,000\nTwo\n"));
 
+    private const string Close = "1\n00:00:01,000 --> 00:00:02,000\nOne\n2\n00:00:03,000 --> 00:00:04,000\nTwo\n";
+
+    [Fact]
+    public void Edits_subtitles_without_a_blank_line_between_them()
+    {
+        Assert.Equal([New(1, "One"), New(3, "Two")], SubtitleFile.Parse(Close));
+        Assert.Equal(Close, SubtitleFile.Update(Close, SubtitleFile.Parse(Close)));
+        Assert.Equal(Close.Replace("One", "One\nmore", StringComparison.Ordinal), SubtitleFile.Update(Close, [New(1, "One\nmore"), New(3, "Two")]));
+        Assert.Equal("1\n00:00:03,000 --> 00:00:04,000\nTwo\n", SubtitleFile.Replace(Close, 0, 1, []));
+        Assert.Equal(
+            "1\n00:00:01,000 --> 00:00:02,000\nOne\n\n2\n00:00:02,000 --> 00:00:03,000\nNew\n\n3\n00:00:03,000 --> 00:00:04,000\nTwo\n",
+            SubtitleFile.Replace(Close, 1, 0, [New(2, "New")]));
+    }
+
+    [Fact]
+    public void Doubled_line_endings_are_one_and_are_kept()
+    {
+        string file = TwoSubtitles.Replace("\n", "\r\r\n", StringComparison.Ordinal);
+        Assert.Equal(Two, SubtitleFile.Parse(file));
+        Assert.Equal(file, SubtitleFile.Update(file, Two));
+        Assert.Equal(file.Replace("six.", "six.\r\r\nmore", StringComparison.Ordinal), SubtitleFile.Update(file, [Two[0] with { Text = "The ferry leaves at six.\nmore" }, Two[1]]));
+    }
+
     [Fact]
     public void Changing_the_times_keeps_a_blank_line_and_changing_the_text_takes_it_out()
     {

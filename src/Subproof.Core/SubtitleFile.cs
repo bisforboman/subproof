@@ -133,11 +133,19 @@ public static partial class SubtitleFile
         int from = place < blocks.Count ? blocks[place].Start : all.Count > 0 ? all[^1].End : 0;
         int to = count == 0 ? from : added.Count > 0 || last ? all[end].End : all[end + 1].Start;
         if (count == 0 && with.Count > 0 && place < blocks.Count)
+        {
             added.Add(("", ""));
+            if (from > 0 && !string.IsNullOrWhiteSpace(lines[from - 1]))
+                added.Insert(0, ("", ""));
+        }
         else if (count == 0 && with.Count > 0 && all.Count > 0)
+        {
             added.Insert(0, ("", ""));
+        }
         else if (added.Count == 0 && last && all.IndexOf(blocks[place]) is > 0 and int start)
+        {
             from = all[start - 1].End;
+        }
 
         (string Text, string Ending)[] written = [.. whole[..from], .. added, .. whole[to..]];
         var counted = all.Find(b => b.Numbered || b.Times is not null);
@@ -156,7 +164,7 @@ public static partial class SubtitleFile
     // one, and the last line none.
     private static string Join(string text, IReadOnlyList<(string Text, string Ending)> lines)
     {
-        string usual = LineEnding().Matches(text).GroupBy(m => m.Value).MaxBy(g => g.Count())?.Key ?? "\n";
+        string usual = LineEndings(text).Matches(text).GroupBy(m => m.Value).MaxBy(g => g.Count())?.Key ?? "\n";
         var joined = new StringBuilder(text, 0, text.Length - text.TrimStart(Mark).Length, text.Length + 100);
         for (int i = 0; i < lines.Count; i++)
         {
@@ -171,11 +179,11 @@ public static partial class SubtitleFile
     // What follows the times on their line: positions, as a rule.
     private static string After(string[] lines, Block block) => lines[block.First - 1][(block.Times!.Groups[8].Index + block.Times.Groups[8].Length)..];
 
-    private static string[] Lines(string text) => LineEnding().Split(text.TrimStart(Mark));
+    private static string[] Lines(string text) => LineEndings(text).Split(text.TrimStart(Mark));
 
     // Each line's own ending too: none for the last one.
     private static (string[] Lines, string[] Endings) Split(string text) =>
-        (Lines(text), [.. LineEnding().Matches(text).Select(m => m.Value), ""]);
+        (Lines(text), [.. LineEndings(text).Matches(text).Select(m => m.Value), ""]);
 
     private static IEnumerable<string> Filled(string text) => Lines(text).Where(l => !string.IsNullOrWhiteSpace(l));
 
@@ -199,9 +207,14 @@ public static partial class SubtitleFile
         return new TimeSpan(0, Part(0), Part(1), Part(2), Part(3));
     }
 
-    // What .NET takes for a line's end (string.ReplaceLineEndings).
-    [GeneratedRegex(@"\r\n|[\r\n\f\u0085\u2028\u2029]")]
+    // A SubRip file sent through a program that adds a \r to each \n has \r\r\n; to a browser reading WebVTT that is two.
+    private static Regex LineEndings(string text) => WebVtt.Is(text) ? LineEnding() : LineEndingOrDoubled();
+
+    [GeneratedRegex(@"\r\n|\r|\n")]
     private static partial Regex LineEnding();
+
+    [GeneratedRegex(@"\r?\r\n|\r|\n")]
+    private static partial Regex LineEndingOrDoubled();
 }
 
 /// <summary>A part of a file that can't be read as a subtitle.</summary>
