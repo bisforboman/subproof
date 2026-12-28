@@ -75,3 +75,11 @@
     times with a comma, is in the list. The header, styles, comments, settings and cues' names stay in the file; the video
     shows the settings, not the styles or regions. Cues are numbered again only where all their names are numbers. &amp;
     is edited as &. The download is always UTF-8, as the format has to be. Two voices are never joined on a line
+
+- Compare SubtitleFile.Parse with FFmpeg's reading of the same files
+  - Why: the plan's reference for reading; blank lines inside a text and odd numbering are where readers differ
+  - Status: Done 2026-12-28 (`FFmpegTests`, which runs ffprobe). It found four faults in ours, now mended: a SubRip
+    subtitle with no blank line before it was read as the text of the one before; a number such as "2." made what follows
+    unreadable; \r\r\n put a blank line after every line; and a form feed or a Unicode line separator was taken for a
+    line's end. The differences left are on purpose and stand in the tests, each with its reason. Times FFmpeg reads
+    but we list as unreadable: 0:0:1,000, 00:00:60,000, and 00:00:01,5, which it takes for 5 ms

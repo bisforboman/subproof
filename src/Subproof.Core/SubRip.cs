@@ -2,7 +2,10 @@ using System.Text.RegularExpressions;
 
 namespace Subproof;
 
-/// <summary>SubRip (.srt): an optional number, a line of times and the text, up to the blank lines before the next one.</summary>
+/// <summary>
+/// SubRip (.srt): an optional number, a line of times and the text, up to the next one, as a rule after a blank line.
+/// How it is read is compared with FFmpeg's reading (FFmpegTests).
+/// </summary>
 internal sealed partial class SubRip : FileFormat
 {
     public override string Clock(TimeSpan time, bool hours) => Clock(time, true, ',');
@@ -19,11 +22,12 @@ internal sealed partial class SubRip : FileFormat
             var times = at < lines.Length ? Times().Match(lines[at]) : Match.Empty;
             int first = at + 1, next = Math.Min(first, lines.Length), end;
 
-            // Text after a blank line belongs to the subtitle before it, unless another begins there.
+            // Text after a blank line belongs to the subtitle before it, unless another begins there. One can also begin
+            // without a blank line before it.
             do
             {
                 end = next;
-                while (end < lines.Length && !string.IsNullOrWhiteSpace(lines[end]))
+                while (end < lines.Length && !string.IsNullOrWhiteSpace(lines[end]) && !BeginsInText(lines, end))
                     end++;
                 next = Filled(lines, end);
             }
@@ -48,17 +52,25 @@ internal sealed partial class SubRip : FileFormat
     // that is where they are.
     private static (bool Numbered, int Times) Heading(string[] lines, int start)
     {
-        if (!IsNumber(lines[start]))
+        if (!IsNumber(lines[start].TrimStart('\uFEFF')))
             return (false, start);
         int filled = Filled(lines, start + 1);
         return (true, filled < lines.Length && LikeTimes().IsMatch(lines[filled]) ? filled : start + 1);
     }
 
+    // After a blank line. A line of its own right before the times, such as "2.", isn't the text of the one before.
     private static bool Begins(string[] lines, int start) =>
-        Heading(lines, start).Times is int at && at < lines.Length && LikeTimes().IsMatch(lines[at]);
+        (Heading(lines, start).Times is int at && at < lines.Length && LikeTimes().IsMatch(lines[at])) || AreTimes(lines, start + 1);
 
-    // Some programs write a full stop for the comma. Anything after the times (positions) is ignored.
-    [GeneratedRegex(@"^\s*([0-9]{1,3}):([0-5][0-9]):([0-5][0-9])[,.]([0-9]{3})\s*-->\s*([0-9]{1,3}):([0-5][0-9]):([0-5][0-9])[,.]([0-9]{3})(?:\s.*)?$")]
+    // Right after a line of text, only times that can be read tell: a text can have an arrow or a clock in it.
+    private static bool BeginsInText(string[] lines, int start) =>
+        AreTimes(lines, start) || (IsNumber(lines[start]) && AreTimes(lines, start + 1));
+
+    private static bool AreTimes(string[] lines, int at) => at < lines.Length && Times().IsMatch(lines[at]);
+
+    // Some programs write a full stop for the comma. Anything after the times (positions) is ignored. A byte order mark
+    // is there when files have been put together.
+    [GeneratedRegex(@"^[\s\uFEFF]*([0-9]{1,3}):([0-5][0-9]):([0-5][0-9])[,.]([0-9]{3})\s*-->\s*([0-9]{1,3}):([0-5][0-9]):([0-5][0-9])[,.]([0-9]{3})(?:\s.*)?$")]
     private static partial Regex Times();
 
     // A line meant as times, right or wrong: what has it isn't text.
