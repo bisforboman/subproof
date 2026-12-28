@@ -1,6 +1,7 @@
 // The page: reads the file, asks .NET (Api.cs) to check it and shows the problems. Text from the file only ever goes
 // in as text, never as HTML.
 import { example } from './example.js';
+import { decode, encode } from './encoding.js';
 import { player } from './player.js';
 import { findCuts, parseCuts, writeCuts } from './cuts.js';
 import { readSound } from './sound.js';
@@ -41,7 +42,7 @@ const api = (async () => {
 })();
 api.catch(() => fail('The checker couldn\'t be loaded. Reload the page to try again.'));
 
-let file = null;   // { name, text, note, saved (the text as opened or last downloaded), original, past: [{ text, typed, selected }] }
+let file = null;   // { name, text, encoding, note, saved (the text as opened or last downloaded), original, past: [{ text, typed, selected }] }
 let selected = null;   // the place of the subtitle in the editor
 let result = null;
 let only = null;   // the one kind shown, or null for all
@@ -370,8 +371,10 @@ $('undo').onclick = $('editor-undo').onclick = async () => {
 $('download').onclick = async () => {
   keepWords();
   await editing;
-  download(file.text, `${file.name === EXAMPLE ? 'example' : file.name.replace(/\.srt$/i, '')}.fixed.srt`, 'application/x-subrip');
+  const { bytes, missing } = encode(file.text, file.encoding);
+  download(bytes, `${file.name === EXAMPLE ? 'example' : file.name.replace(/\.srt$/i, '')}.fixed.srt`, 'application/x-subrip');
   file.saved = file.text;
+  if (missing.length) $('edit-note').textContent = `Downloaded as UTF-8, since ${file.encoding.name} doesn't have ${missing.join(' ')}`;
 };
 
 const unsaved = () => file && file.text !== file.saved;
@@ -389,19 +392,6 @@ async function replaceFile(next) {
   await check();
 }
 
-// SRT files don't say their encoding: UTF-16 has a mark, UTF-8 is recognised by being valid, and what is left is taken
-// as Windows-1252, the usual one in western Europe.
-function decode(bytes) {
-  const [a, b] = bytes;
-  if (a === 0xFF && b === 0xFE) return { text: new TextDecoder('utf-16le').decode(bytes), note: '' };
-  if (a === 0xFE && b === 0xFF) return { text: new TextDecoder('utf-16be').decode(bytes), note: '' };
-  try {
-    return { text: new TextDecoder('utf-8', { fatal: true }).decode(bytes), note: '' };
-  } catch {
-    return { text: new TextDecoder('windows-1252').decode(bytes), note: 'Not UTF-8, so read as Windows-1252: check that letters such as å and é look right. The download is UTF-8.' };
-  }
-}
-
 async function open(picked) {
   if (!picked) return;
   if (picked.size > 20e6) return fail(`${picked.name} is too large to be a subtitle file.`);
@@ -411,7 +401,8 @@ async function open(picked) {
   } catch {
     return fail(`${picked.name} couldn't be read.`);
   }
-  await replaceFile({ name: picked.name, ...decode(bytes) });
+  const { text, encoding } = decode(bytes);
+  await replaceFile({ name: picked.name, text, encoding, note: encoding.name === 'Windows-1252' ? 'Not UTF-8, so read as Windows-1252: check that letters such as å and é look right.' : '' });
 }
 
 // Files dropped or picked: rules (.json) first, so that subtitles with them are checked under them.
@@ -544,15 +535,15 @@ $('save-cuts').onclick = () => download(writeCuts(cuts), `${(film?.name ?? 'cuts
 $('closer').onclick = () => line.zoom(-1);
 $('wider').onclick = () => line.zoom(1);
 
-function download(text, name, type) {
+function download(content, name, type) {
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([text], { type }));
+  link.href = URL.createObjectURL(new Blob([content], { type }));
   link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 }
 
-$('example').onclick = () => replaceFile({ name: EXAMPLE, text: example, note: 'Made up, with problems on purpose.' });
+$('example').onclick = () => replaceFile({ name: EXAMPLE, text: example, encoding: { name: 'UTF-8', mark: false }, note: 'Made up, with problems on purpose.' });
 
 let depth = 0;
 const files = e => e.dataTransfer?.types.includes('Files');

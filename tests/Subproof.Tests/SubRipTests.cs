@@ -134,6 +134,27 @@ public class SubRipTests
     [Fact]
     public void Another_number_of_subtitles_is_refused() => Assert.Throws<ArgumentException>(() => SubRip.Update(TwoSubtitles, [Two[0]]));
 
+    private const string Mixed = "\uFEFF1\r\n00:00:01,000 --> 00:00:02,000\nOne\r\n\n2\r00:00:03,000 --> 00:00:04,000\r\nTwo\r\n\r\n";
+
+    [Fact]
+    public void Update_keeps_the_byte_order_mark_and_each_lines_own_ending()
+    {
+        var subtitles = SubRip.Parse(Mixed);
+        Assert.Equal(Mixed, SubRip.Update(Mixed, subtitles));
+        Assert.Equal(
+            Mixed.Replace("02,000\nOne", "02,500\nOne\r\nmore", StringComparison.Ordinal),
+            SubRip.Update(Mixed, [subtitles[0] with { End = TimeSpan.FromSeconds(2.5), Text = "One\nmore" }, subtitles[1]]));
+    }
+
+    [Fact]
+    public void Replace_keeps_the_byte_order_mark_and_the_other_lines_endings()
+    {
+        var added = new Subtitle(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(3), "New");
+        string with = SubRip.Replace(Mixed, 1, 0, [added]);
+        Assert.Equal(Mixed.Replace("2\r00", "2\r\n00:00:02,000 --> 00:00:03,000\r\nNew\r\n\r\n3\r00", StringComparison.Ordinal), with);
+        Assert.Equal(Mixed, SubRip.Replace(with, 1, 1, []));
+    }
+
     private const string Three = "1\r\n00:00:01.000 --> 00:00:02,000 X1:10\r\nOne\r\n\r\n\r\n2\r\n00:00:03,000 --> 00:00:04,000\r\nTwo\r\n\r\n3\r\n00:00:05,000 --> 00:00:06,000\r\nThree\r\n";
 
     private static Subtitle New(int start, string text) => new(TimeSpan.FromSeconds(start), TimeSpan.FromSeconds(start + 1), text);

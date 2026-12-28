@@ -60,3 +60,10 @@
   - Why: it has no automatic fix, so a person shortens it and wants to know by how much
   - Status: Done 2026-12-28 (`Problem.Excess`): the fewest characters, for the time it is on screen now. Not said where
     there is a fix, nor where the time is too short for even one character
+
+- Download in the encoding the file came in
+  - Why: the plan says subtitles nobody edited come out exactly as they went in, but the download was always UTF-8 without
+    a byte order mark, and mixed line endings became one kind
+  - Status: Done 2026-12-28 (`wwwroot/encoding.js`, `SubRip`). The mark and each line's own ending stay; what is added
+    gets the file's usual ending. Text with a character Windows-1252 doesn't have is downloaded as UTF-8, and the page
+    says so

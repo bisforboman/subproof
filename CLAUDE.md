@@ -28,7 +28,7 @@ What it is to be, in which order, and the limits: docs/plan.md. The work: docs/b
   are given to it).
 - `src/Subproof.App`: the page. `wwwroot/` (plain HTML, CSS and JavaScript) and `Api`, the .NET it calls on browser-wasm
   (published without the wasm-tools workload). Text from a file goes into the page as text, never as HTML.
-  `player.js` (the video, the subtitles as its text track), `timeline.js` (canvas; the selected
+  `encoding.js` (the file's bytes as text and back), `player.js` (the video, the subtitles as its text track), `timeline.js` (canvas; the selected
   subtitle's edges dragged), `sound.js` (the waveform; an MP4's AAC
   read on its own), `cuts.js` (shotdetector-web's live worker finds the cuts: its messages are that project's internals,
   so page-check, which runs it, is what tells when they change).

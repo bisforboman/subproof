@@ -356,6 +356,29 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
       await page.locator('#problems p', { hasText: 'År <img src=x onerror=boom()>' }).first().waitFor();
       assert.match(await page.textContent('#file-line'), /Windows-1252/);
 
+      // The download is in the file's own encoding, with its mark and its lines' own endings; UTF-8 where it can't be.
+      const mixed = '1\r\n00:00:01,000 --> 00:00:01,500\nÅh…\r\n\n2\n00:00:04,000 --> 00:00:06,000\r\n“Två”\r\n', longer = mixed.replace('01,500', '01,833');
+      const wide = text => Buffer.from(`\uFEFF${text}`, 'utf16le');
+      const old = text => Buffer.from([...text].map(c => ({ '…': 0x85, '“': 0x93, '”': 0x94 })[c] ?? c.charCodeAt(0)));
+      const fetched = async () => {
+        const [d] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
+        return readFile(await d.path());
+      };
+      for (const [name, bytes] of Object.entries({ utf8: Buffer.from, marked: t => Buffer.from(`\uFEFF${t}`), utf16le: wide, utf16be: t => wide(t).swap16(), windows: old })) {
+        await pick(`${name}.srt`, bytes(mixed));
+        await page.locator('#file-line', { hasText: `${name}.srt` }).waitFor();
+        await page.click('#fix-all');
+        await summary.filter({ hasText: 'No problems found' }).waitFor();
+        assert.deepEqual(await fetched(), bytes(longer), name);
+      }
+      await pick('song.srt', old('1\n00:00:01,000 --> 00:00:01,500\nÅh…\n'));
+      await page.locator('#file-line', { hasText: 'song.srt' }).waitFor();
+      await page.getByRole('button', { name: 'Edit subtitle 1,' }).click();
+      await page.fill('#words', '♪ Åh…');
+      await page.locator('#problems p', { hasText: '♪ Åh…' }).first().waitFor();
+      assert.equal((await fetched()).toString(), '1\n00:00:01,000 --> 00:00:01,500\n♪ Åh…\n');
+      assert.equal(await page.textContent('#edit-note'), "Downloaded as UTF-8, since Windows-1252 doesn't have ♪");
+
       // A blank line inside a text, and a part that can't be read: said, the rest checked, and kept in the download.
       const broken = '1\n00:00:01,000 --> 00:00:03,000\nOne\n\nmore\n\n2\n00:00:04,000 -> 00:00:06,000\n<b>Two</b>\n\n3\n00:00:07,000 --> 00:00:07,100\nThree\n';
       await pick('part.srt', Buffer.from(broken));
