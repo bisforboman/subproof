@@ -113,6 +113,7 @@ public static partial class Checks
         }
     }
 
-    [GeneratedRegex(@"</?(?:i|b|u|s|font)(?:\s[^>]*)?>|\{\\[^}]*\}", RegexOptions.IgnoreCase)]
-    private static partial Regex Tags();
+    // SubRip's and WebVTT's, whose names can have a class (<c.yellow>), and its times inside a text (<00:01.500>).
+    [GeneratedRegex(@"</?(?:i|b|u|s|font|c|v|lang|ruby|rt)(?:[\s.][^>]*)?>|<(?:[0-9]+:)?[0-9]{2}:[0-9]{2}\.[0-9]{3}>|\{\\[^}]*\}", RegexOptions.IgnoreCase)]
+    internal static partial Regex Tags();
 }

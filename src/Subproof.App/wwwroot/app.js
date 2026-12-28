@@ -2,7 +2,7 @@
 // in as text, never as HTML.
 import { example } from './example.js';
 import { decode, encode } from './encoding.js';
-import { player } from './player.js';
+import { player, withoutTags } from './player.js';
 import { findCuts, parseCuts, writeCuts } from './cuts.js';
 import { readSound } from './sound.js';
 import { timeline } from './timeline.js';
@@ -19,7 +19,7 @@ const under = (value, digits) => String(Math.floor(value * 10 ** digits + 1e-6) 
 const count = (n, word) => `${n} ${word}${Number(n) === 1 ? '' : 's'}`;
 
 const KINDS = {
-  unreadable: ['Can\'t be read', p => `Not checked: no times that can be read on line ${p.line}, such as 00:00:01,000 --> 00:00:02,500`],
+  unreadable: ['Can\'t be read', p => `Not checked: no times that can be read on line ${p.line}, such as ${result.times}`],
   noText: ['No text', () => 'No text'],
   endsBeforeItStarts: ['Ends before it starts', () => 'Ends when it starts, or before'],
   tooFast: ['Too fast', (p, fix) => `Too fast: ${over(p.value, 1)} characters per second, at most ${p.limit}${fix || p.excess == null ? '' : `. Cut ${count(p.excess, 'character')}, or make room for it to stay longer`}`],
@@ -114,7 +114,7 @@ async function check() {
     return;
   }
   if (mine !== turn) return;
-  if (answer.error) return fail(`${file.name} isn't an SRT file this page can read. ${answer.error}`);
+  if (answer.error) return fail(`${file.name} isn't an SRT or WebVTT file this page can read. ${answer.error}`);
   if (!answer.subtitles.length) return fail(`${file.name} has no subtitles in it.`);
   $('status').textContent = '';
   result = answer;
@@ -303,7 +303,7 @@ function showEditor() {
   $('end-time').textContent = clock(s.end);
   $('merge').disabled = selected === result.subtitles.length - 1;
   $('delete').disabled = result.subtitles.length === 1;
-  const visible = [...s.text.replace(/<\/?(i|b|u|s|font)(\s[^>]*)?>|\{\\[^}]*\}/gi, '').split('\n').map(l => l.trim()).join('')].length;
+  const visible = [...withoutTags(s.text).split('\n').map(l => l.trim()).join('')].length;
   $('figures').textContent = s.end > s.start ? `${(s.end - s.start).toFixed(2)} s, ${(visible / (s.end - s.start)).toFixed(1)} characters/s` : '';
   if (document.activeElement !== $('words') || $('words').dataset.place !== String(selected)) $('words').value = s.text;
   $('words').dataset.place = selected;
@@ -372,7 +372,8 @@ $('download').onclick = async () => {
   keepWords();
   await editing;
   const { bytes, missing } = encode(file.text, file.encoding);
-  download(bytes, `${file.name === EXAMPLE ? 'example' : file.name.replace(/\.srt$/i, '')}.fixed.srt`, 'application/x-subrip');
+  const [, name, type = '.srt'] = file.name === EXAMPLE ? ['', 'example'] : file.name.match(/^(.*?)(\.srt|\.vtt)?$/i);
+  download(bytes, `${name}.fixed${type}`, isVtt(file.text) ? 'text/vtt' : 'application/x-subrip');
   file.saved = file.text;
   if (missing.length) $('edit-note').textContent = `Downloaded as UTF-8, since ${file.encoding.name} doesn't have ${missing.join(' ')}`;
 };
@@ -385,12 +386,14 @@ async function replaceFile(next) {
   keepWords();
   await editing;
   if (unsaved() && !confirm(`Your changes to ${file.name} aren't downloaded. Open ${next.name} without them?`)) return;
-  file = { ...next, original: next.text, saved: next.text, past: [] };
+  file = { original: next.text, ...next, saved: next.text, past: [] };
   only = null;
   $('edit-note').textContent = '';
   pickSubtitle(null);
   await check();
 }
+
+const isVtt = text => /^WEBVTT(?:[ \t\r\n]|$)/.test(text);
 
 async function open(picked) {
   if (!picked) return;
@@ -402,7 +405,13 @@ async function open(picked) {
     return fail(`${picked.name} couldn't be read.`);
   }
   const { text, encoding } = decode(bytes);
-  await replaceFile({ name: picked.name, text, encoding, note: encoding.name === 'Windows-1252' ? 'Not UTF-8, so read as Windows-1252: check that letters such as å and é look right.' : '' });
+  const next = { name: picked.name, text, encoding, note: encoding.name === 'Windows-1252' ? 'Not UTF-8, so read as Windows-1252: check that letters such as å and é look right.' : '' };
+  if (isVtt(text) && encoding.name !== 'UTF-8') {
+    next.note = `WebVTT has to be UTF-8, and this file is ${encoding.name}: check that letters such as å and é look right. The download is UTF-8.`;
+    next.encoding = { name: 'UTF-8', mark: false };
+    next.original = null;   // so that it can be downloaded as it is
+  } else if (!isVtt(text) && /\.vtt$/i.test(picked.name)) next.note += ' Checked as SRT: a WebVTT file has to begin with WEBVTT, and players refuse this one.';
+  await replaceFile(next);
 }
 
 // Files dropped or picked: rules (.json) first, so that subtitles with them are checked under them.

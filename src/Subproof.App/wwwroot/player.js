@@ -1,20 +1,41 @@
 // The video, played by the browser from the file where it is, with the subtitles on it as the browser's own text track:
 // they show in full screen too, and the player's subtitle button turns them off.
 
-const TAG = /<(\/?)([a-z]+)[^>]*>|\{\\[^}]*\}/gi;
+// As in Checks.cs. The last two kinds, WebVTT's times inside a text and {\an8}, have no name.
+const TAG = /<(\/?)(i|b|u|s|font|c|v|lang|ruby|rt)(?:[\s.][^>]*)?>|<(?:\d+:)?\d\d:\d\d\.\d{3}>|\{\\[^}]*\}/gi;
+export const withoutTags = text => text.replace(TAG, '');
 const escape = text => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-/** A SubRip text as a WebVTT cue's: italics, bold and underlining kept, other tags left out, the rest as text. */
+/** A subtitle's text as a WebVTT cue's: the tags WebVTT has are kept, others left out, the rest as text. */
 export function cueText(text) {
   let out = '', from = 0;
   for (const tag of text.matchAll(TAG)) {
     const name = tag[2]?.toLowerCase();
-    if (name && !['i', 'b', 'u', 's', 'font'].includes(name)) continue;   // not a tag SubRip knows: text
     out += escape(text.slice(from, tag.index));
     if (['i', 'b', 'u'].includes(name)) out += `<${tag[1]}${name}>`;
+    else if (name && name !== 's' && name !== 'font') out += tag[0];
     from = tag.index + tag[0].length;
   }
   return out + escape(text.slice(from));
+}
+
+// A WebVTT cue's settings, such as line:0 align:start. One that is wrong is left out, as browsers do.
+function place(cue, settings) {
+  for (const setting of settings.split(/\s+/)) {
+    const [name, value = ''] = setting.split(/:(.*)/), [first, align] = value.split(',');
+    try {
+      if (name === 'line' && /^(-?\d+|[\d.]+%)$/.test(first)) {
+        cue.snapToLines = !first.endsWith('%');
+        cue.line = parseFloat(first);
+        if (align) cue.lineAlign = align;
+      } else if (name === 'position' && first.endsWith('%')) {
+        cue.position = parseFloat(first);
+        if (align) cue.positionAlign = align;
+      } else if (name === 'size' && first.endsWith('%')) cue.size = parseFloat(first);
+      else if (name === 'align') cue.align = value;
+      else if (name === 'vertical') cue.vertical = value;
+    } catch { /* out of range */ }
+  }
 }
 
 /** `changed(name, problem)` is called with the file's name once it plays, or null, and what is wrong if it doesn't. */
@@ -59,6 +80,7 @@ export function player({ video, changed }) {
         if (s.end <= s.start) continue;
         const cue = new VTTCue(s.start, s.end, cueText(s.text));
         if (/\{\\an?[789]\}/.test(s.text)) cue.line = 0;   // placed at the top
+        if (s.settings) place(cue, s.settings);
         track.addCue(cue);
       }
     },

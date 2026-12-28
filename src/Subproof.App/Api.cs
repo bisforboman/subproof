@@ -10,65 +10,67 @@ namespace Subproof.App;
 public static partial class Api
 {
     /// <summary>
-    /// Reads and checks a SubRip file's text under the rules (a rules file's text, which must be a valid one) and against
+    /// Reads and checks a subtitle file's text under the rules (a rules file's text, which must be a valid one) and against
     /// the cuts, in seconds. Answers <see cref="CheckResponse"/> as JSON; times are in seconds.
     /// </summary>
     [JSExport]
     public static string Check(string text, string rules, [JSMarshalAs<JSType.Array<JSType.Number>>] double[] cuts)
     {
-        var subtitles = SubRip.Parse(text);
-        var unreadable = SubRip.Unreadable(text);
+        var subtitles = SubtitleFile.Parse(text);
+        var unreadable = SubtitleFile.Unreadable(text);
+        bool vtt = SubtitleFile.IsWebVtt(text);
+        string times = vtt ? "00:00:01.000 --> 00:00:02.500" : "00:00:01,000 --> 00:00:02,500";
         if (subtitles.Count == 0 && unreadable.Count > 0)
-            return Json(new CheckResponse($"Line {unreadable[0].Line}: expected times such as 00:00:01,000 --> 00:00:02,500.", [], [], [], []));
+            return Json(new CheckResponse($"Line {unreadable[0].Line}: expected times such as {times}.", times, [], [], [], []));
 
         var parsed = Rules.Parse(rules);
         var problems = Checks.Run(subtitles, parsed, cuts);
-        return Json(new CheckResponse(null, [.. subtitles.Select(Response)], problems, [.. problems.Select(p => Fixes.For(subtitles, parsed, cuts, p) is Subtitle s ? Response(s) : null)], unreadable));
+        return Json(new CheckResponse(null, times, [.. subtitles.Zip(SubtitleFile.Settings(text), (s, settings) => Response(s) with { Settings = vtt ? settings : null })], problems, [.. problems.Select(p => Fixes.For(subtitles, parsed, cuts, p) is Subtitle s ? Response(s) : null)], unreadable));
     }
 
     /// <summary>The file's text with one subtitle changed; times are in seconds.</summary>
     [JSExport]
     public static string Edit(string text, int index, double start, double end, string words)
     {
-        Subtitle[] subtitles = [.. SubRip.Parse(text)];
+        Subtitle[] subtitles = [.. SubtitleFile.Parse(text)];
         subtitles[index] = new Subtitle(TimeSpan.FromMilliseconds(Math.Round(start * 1000)), TimeSpan.FromMilliseconds(Math.Round(end * 1000)), words);
-        return SubRip.Update(text, subtitles);
+        return SubtitleFile.Update(text, subtitles);
     }
 
     /// <summary>Puts an empty subtitle in at a time, in seconds. Answers <see cref="EditResponse"/> as JSON, as do the next three.</summary>
     [JSExport]
     public static string Add(string text, string rules, double at) =>
-        Edits.Add(SubRip.Parse(text), Rules.Parse(rules), at) is var (place, subtitle)
-            ? Json(new EditResponse(SubRip.Replace(text, place, 0, [subtitle]), place, null))
+        Edits.Add(SubtitleFile.Parse(text), Rules.Parse(rules), at) is var (place, subtitle)
+            ? Json(new EditResponse(SubtitleFile.Replace(text, place, 0, [subtitle]), place, null))
             : Json(new EditResponse(null, 0, "No room for a new subtitle there: the next one starts too soon."));
 
     /// <summary>Splits a subtitle in two; <paramref name="caret"/> and <paramref name="at"/> are below 0 when there is none.</summary>
     [JSExport]
     public static string Split(string text, int index, string rules, [JSMarshalAs<JSType.Array<JSType.Number>>] double[] cuts, int caret, double at) =>
-        Edits.Split(SubRip.Parse(text)[index], Rules.Parse(rules), cuts, caret < 0 ? null : caret, at < 0 ? null : at) is var (first, second)
-            ? Json(new EditResponse(SubRip.Replace(text, index, 1, [first, second]), index, null))
+        Edits.Split(SubtitleFile.Parse(text)[index], Rules.Parse(rules), cuts, caret < 0 ? null : caret, at < 0 ? null : at) is var (first, second)
+            ? Json(new EditResponse(SubtitleFile.Replace(text, index, 1, [first, second]), index, null))
             : Json(new EditResponse(null, index, "It can't be split: it is one word, or too short."));
 
     /// <summary>Merges a subtitle with the next one in the file.</summary>
     [JSExport]
     public static string Merge(string text, int index, string rules)
     {
-        var subtitles = SubRip.Parse(text);
-        return Json(new EditResponse(SubRip.Replace(text, index, 2, [Edits.Merge(subtitles[index], subtitles[index + 1], Rules.Parse(rules))]), index, null));
+        var subtitles = SubtitleFile.Parse(text);
+        return Json(new EditResponse(SubtitleFile.Replace(text, index, 2, [Edits.Merge(subtitles[index], subtitles[index + 1], Rules.Parse(rules))]), index, null));
     }
 
     /// <summary>Takes a subtitle out. The place answered is the one that follows it, or the last.</summary>
     [JSExport]
     public static string Remove(string text, int index)
     {
-        string left = SubRip.Replace(text, index, 1, []);
-        return Json(new EditResponse(left, Math.Min(index, SubRip.Parse(left).Count - 1), null));
+        string left = SubtitleFile.Replace(text, index, 1, []);
+        return Json(new EditResponse(left, Math.Min(index, SubtitleFile.Parse(left).Count - 1), null));
     }
 
     /// <summary>The file's text with every problem fixed that has a fix.</summary>
     [JSExport]
     public static string FixAll(string text, string rules, [JSMarshalAs<JSType.Array<JSType.Number>>] double[] cuts) =>
-        SubRip.Update(text, Fixes.All(SubRip.Parse(text), Rules.Parse(rules), cuts));
+        SubtitleFile.Update(text, Fixes.All(SubtitleFile.Parse(text), Rules.Parse(rules), cuts));
 
     /// <summary>Reads a rules file's text. Answers <see cref="RulesResponse"/> as JSON.</summary>
     [JSExport]
@@ -95,10 +97,10 @@ public static partial class Api
 }
 
 /// <summary>
-/// What a check answers: why the file couldn't be read, or its subtitles, their problems, for each
+/// What a check answers: why the file couldn't be read, how its format writes times, its subtitles, their problems, for each
 /// problem its subtitle as fixed, or null, and the parts that couldn't be read.
 /// </summary>
-internal sealed record CheckResponse(string? Error, IReadOnlyList<SubtitleResponse> Subtitles, IReadOnlyList<Problem> Problems, IReadOnlyList<SubtitleResponse?> Fixes, IReadOnlyList<UnreadableBlock> Unreadable);
+internal sealed record CheckResponse(string? Error, string Times, IReadOnlyList<SubtitleResponse> Subtitles, IReadOnlyList<Problem> Problems, IReadOnlyList<SubtitleResponse?> Fixes, IReadOnlyList<UnreadableBlock> Unreadable);
 
 /// <summary>A file changed: its text and the place to go on from, or why it couldn't be.</summary>
 internal sealed record EditResponse(string? Text, int Place, string? Error);
@@ -106,8 +108,8 @@ internal sealed record EditResponse(string? Text, int Place, string? Error);
 /// <summary>A rules file read: why it couldn't be, or its text with every rule written out.</summary>
 internal sealed record RulesResponse(string? Error, string? Rules);
 
-/// <summary>A subtitle, its times in seconds.</summary>
-internal sealed record SubtitleResponse(double Start, double End, string Text);
+/// <summary>A subtitle, its times in seconds, and where WebVTT places it.</summary>
+internal sealed record SubtitleResponse(double Start, double End, string Text, string? Settings = null);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UseStringEnumConverter = true)]
 [JsonSerializable(typeof(RulesResponse))]

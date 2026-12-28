@@ -111,7 +111,7 @@ public static partial class Edits
 
     private static TimeSpan Ms(double seconds) => TimeSpan.FromMilliseconds(Math.Round(seconds * 1000));
 
-    [GeneratedRegex(@"<(/?)(i|b|u|s|font)(?:\s[^>]*)?>", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"<(/?)(i|b|u|s|font|c|v|lang|ruby|rt)(?:[\s.][^>]*)?>", RegexOptions.IgnoreCase)]
     private static partial Regex Tag();
 
     [GeneratedRegex(@"^(?:\{\\[^}]*\})+")]

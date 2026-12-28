@@ -67,3 +67,11 @@
   - Status: Done 2026-12-28 (`wwwroot/encoding.js`, `SubRip`). The mark and each line's own ending stay; what is added
     gets the file's usual ending. Text with a character Windows-1252 doesn't have is downloaded as UTF-8, and the page
     says so
+
+- WebVTT
+  - Why: step 1 of the plan
+  - Status: Done 2026-12-28 (`SubtitleFile`, `WebVtt`). Known by its first word, not its name. Read as a browser does,
+    which page-check compares with Chrome's own reading: what players leave out, such as text after a blank line or
+    times with a comma, is in the list. The header, styles, comments, settings and cues' names stay in the file; the video
+    shows the settings, not the styles or regions. Cues are numbered again only where all their names are numbers. &amp;
+    is edited as &. The download is always UTF-8, as the format has to be. Two voices are never joined on a line

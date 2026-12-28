@@ -4,11 +4,7 @@ Next is in priority order. A finished item moves to `docs/backlog-done.md`.
 
 ## Next
 
-- WebVTT
-  - Why: step 1 of the plan
-  - Status: Next
-
-- Compare SubRip.Parse with FFmpeg's reading of the same files
+- Compare SubtitleFile.Parse with FFmpeg's reading of the same files
   - Why: the plan's reference for reading; blank lines inside a text and odd numbering are where readers differ
   - Status: Next
 
