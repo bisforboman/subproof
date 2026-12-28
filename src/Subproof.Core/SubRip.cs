@@ -10,6 +10,8 @@ internal sealed partial class SubRip : FileFormat
 {
     public override string Clock(TimeSpan time, bool hours) => Clock(time, true, ',');
 
+    public override bool IsOdd(Match times) => !UsualTimes().IsMatch(times.Value);
+
     public override bool Numbers(IReadOnlyList<Block> subtitles) => subtitles.Count == 0 || subtitles[0].Numbered;
 
     public override List<Block> Blocks(string[] lines)
@@ -68,10 +70,14 @@ internal sealed partial class SubRip : FileFormat
 
     private static bool AreTimes(string[] lines, int at) => at < lines.Length && Times().IsMatch(lines[at]);
 
-    // Some programs write a full stop for the comma. Anything after the times (positions) is ignored. A byte order mark
+    // Digits left out, and minutes and seconds past 59, can only mean one time; they are read, and IsOdd tells.
+    // Milliseconds with fewer digits could mean two. Some programs write a full stop for the comma. Anything after the times (positions) is ignored. A byte order mark
     // is there when files have been put together.
-    [GeneratedRegex(@"^[\s\uFEFF]*([0-9]{1,3}):([0-5][0-9]):([0-5][0-9])[,.]([0-9]{3})\s*-->\s*([0-9]{1,3}):([0-5][0-9]):([0-5][0-9])[,.]([0-9]{3})(?:\s.*)?$")]
+    [GeneratedRegex(@"^[\s\uFEFF]*([0-9]{1,3}):([0-9]{1,2}):([0-9]{1,2})[,.]([0-9]{3})\s*-->\s*([0-9]{1,3}):([0-9]{1,2}):([0-9]{1,2})[,.]([0-9]{3})(?:\s.*)?$")]
     private static partial Regex Times();
+
+    [GeneratedRegex(@"^[\s\uFEFF]*[0-9]{2,3}:[0-5][0-9]:[0-5][0-9][,.][0-9]{3}\s*-->\s*[0-9]{2,3}:[0-5][0-9]:[0-5][0-9][,.]")]
+    private static partial Regex UsualTimes();
 
     // A line meant as times, right or wrong: what has it isn't text.
     [GeneratedRegex(@"-->|^\s*[0-9]+:[0-9]+:[0-9]+")]

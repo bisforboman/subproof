@@ -54,6 +54,33 @@ public static partial class SubtitleFile
     }
 
     /// <summary>
+    /// The subtitles whose times are read but not written in the usual way (0:0:1,000 or 00:00:60,000), which some
+    /// players may refuse: a <see cref="ProblemKind.OddTimes"/> for each. Only SubRip has any.
+    /// </summary>
+    public static IReadOnlyList<Problem> OddTimes(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var format = Format(text);
+        return [.. Subtitles(format.Blocks(Lines(text))).Index().Where(b => format.IsOdd(b.Item.Times!)).Select(b => new Problem(ProblemKind.OddTimes, b.Index, 0, 0))];
+    }
+
+    /// <summary>The file's text with those times written in the usual way: one subtitle's, or all.</summary>
+    public static string WriteOddTimes(string text, int? place = null)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var (lines, endings) = Split(text);
+        var format = Format(text);
+        string[] written = [.. lines];
+        foreach (var (i, block) in Subtitles(format.Blocks(lines)).Index())
+        {
+            if ((place is null || place == i) && format.IsOdd(block.Times!))
+                written[block.First - 1] = $"{Clock(format, Read(format, lines, block), block)}{After(lines, block)}";
+        }
+
+        return Join(text, [.. written.Zip(endings)]);
+    }
+
+    /// <summary>
     /// The file's text with its subtitles changed to these, one for each it has, in its order. Only what differs is
     /// written: the rest, positions, numbers and each line's ending too, stays as it was.
     /// </summary>

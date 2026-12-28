@@ -48,7 +48,7 @@ public class SubtitleFileTests
     [Theory]
     [InlineData("not a subtitle", "Line 1:")]
     [InlineData("1\n00:00:01,000 -> 00:00:02,000\nOne dash.", "Line 2:")]
-    [InlineData("1\n00:00:01,000 --> 00:00:02,000\nYes.\n\n2\n00:61:00,000 --> 00:62:00,000\nMinutes past 59.", "Line 6:")]
+    [InlineData("1\n00:00:01,000 --> 00:00:02,000\nYes.\n\n2\n00:00:03,00 --> 00:00:04,000\nTwo digits.", "Line 6:")]
     [InlineData("1", "Line 1:")]
     public void Names_the_line_that_is_not_a_subtitle(string text, string line) =>
         Assert.Equal(line, $"Line {Assert.Single(SubtitleFile.Unreadable(text)).Line}:");
@@ -73,6 +73,38 @@ public class SubtitleFileTests
     [Fact]
     public void Reads_a_blank_line_between_the_number_and_the_times() =>
         Assert.Equal([New(1, "One"), New(3, "Two")], SubtitleFile.Parse("1\n00:00:01,000 --> 00:00:02,000\nOne\n\n2\n\n00:00:03,000 --> 00:00:04,000\nTwo\n"));
+
+    // Just inside and just outside the usual way.
+    [Theory]
+    [InlineData("00:59:59,000 --> 01:00:00,000", null)]
+    [InlineData("100:00:00.000-->100:00:01.000 X1:10", null)]
+    [InlineData("00:59:60,000 --> 01:00:01,000", "01:00:00,000 --> 01:00:01,000")]
+    [InlineData("00:60:00,000 --> 01:00:01,000", "01:00:00,000 --> 01:00:01,000")]
+    [InlineData("00:59:59,000 --> 00:59:60,000", "00:59:59,000 --> 01:00:00,000")]
+    [InlineData("0:00:01,000 --> 00:00:02,000", "00:00:01,000 --> 00:00:02,000")]
+    [InlineData("00:0:01,000 --> 00:00:02,000", "00:00:01,000 --> 00:00:02,000")]
+    [InlineData("00:00:01.000 --> 0:0:2.000 X1:10", "00:00:01,000 --> 00:00:02,000 X1:10")]
+    public void Reads_odd_times_and_writes_them_in_the_usual_way(string times, string? usual)
+    {
+        string file = $"1\r\n{times}\r\nOne\r\n\r\n2\r\n0:0:99,000 --> 0:1:40,000\r\nTwo\r\n", first = file.Replace(times, usual ?? times, StringComparison.Ordinal);
+        Assert.Empty(SubtitleFile.Unreadable(file));
+        Assert.Equal(usual is null ? [1] : [0, 1], SubtitleFile.OddTimes(file).Select(p => p.Index));
+        Assert.Equal(first, SubtitleFile.WriteOddTimes(file, 0));
+        string all = SubtitleFile.WriteOddTimes(file);
+        Assert.Equal(first.Replace("0:0:99,000 --> 0:1:40,000", "00:01:39,000 --> 00:01:40,000", StringComparison.Ordinal), all);
+        Assert.Equal(SubtitleFile.Parse(file), SubtitleFile.Parse(all));
+        Assert.Empty(SubtitleFile.OddTimes(all));
+        Assert.Equal(file, SubtitleFile.Update(file, SubtitleFile.Parse(file)));
+    }
+
+    [Fact]
+    public void WebVtt_has_no_odd_times()
+    {
+        const string file = "WEBVTT\n\n1:00:01.000 --> 1:00:02.000\nOne\n\n00:00:60.000 --> 00:01:01.000\nTwo\n";
+        Assert.Empty(SubtitleFile.OddTimes(file));
+        Assert.Equal(file, SubtitleFile.WriteOddTimes(file));
+        Assert.Single(SubtitleFile.Unreadable(file));
+    }
 
     private const string Close = "1\n00:00:01,000 --> 00:00:02,000\nOne\n2\n00:00:03,000 --> 00:00:04,000\nTwo\n";
 

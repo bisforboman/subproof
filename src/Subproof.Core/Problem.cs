@@ -35,6 +35,9 @@ public enum ProblemKind
 
     /// <summary>It starts just before a cut. Value: how many frames before.</summary>
     StartsBeforeCut,
+
+    /// <summary>Its times aren't written in the usual way (<see cref="SubtitleFile.OddTimes"/>). Neither value says anything.</summary>
+    OddTimes,
 }
 
 /// <summary>One problem: the subtitle's place in the list checked (from 0), what was measured and the limit it breaks.</summary>
