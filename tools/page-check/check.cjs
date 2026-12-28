@@ -344,6 +344,20 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
       await page.locator('#problems p', { hasText: 'År <img src=x onerror=boom()>' }).first().waitFor();
       assert.match(await page.textContent('#file-line'), /Windows-1252/);
 
+      // A blank line inside a text, and a part that can't be read: said, the rest checked, and kept in the download.
+      const broken = '1\n00:00:01,000 --> 00:00:03,000\nOne\n\nmore\n\n2\n00:00:04,000 -> 00:00:06,000\n<b>Two</b>\n\n3\n00:00:07,000 --> 00:00:07,100\nThree\n';
+      await pick('part.srt', Buffer.from(broken));
+      await summary.filter({ hasText: '4 problems' }).waitFor();
+      assert.deepEqual((await problems.allTextContents()).map(t => t.split(':')[0]), ['Too many lines', 'Not checked', 'Too fast', 'Too short']);
+      assert.match(await page.locator('#problems li').nth(1).textContent(), /^Line 8Not checked: .*<b>Two<\/b>$/s);
+      if (shots) await page.screenshot({ path: `${shots}/unreadable-${width}.png`, fullPage: true });
+      await page.click('#fix-all');
+      await summary.filter({ hasText: '1 problem' }).waitFor();
+      assert.equal(await page.textContent('#edit-note'), '3 problems fixed. 1 left for you to decide.');
+      const [partly] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
+      const kept = await readFile(await partly.path(), 'utf8');
+      assert.ok(kept.includes('\nOne more\n\n2\n00:00:04,000 -> 00:00:06,000\n<b>Two</b>\n\n3\n'), kept);
+
       await pick('broken.srt', Buffer.from('not a subtitle'));
       await page.locator('#status.error', { hasText: 'Line 1:' }).waitFor();
       assert.equal(await page.isVisible('#result'), false);

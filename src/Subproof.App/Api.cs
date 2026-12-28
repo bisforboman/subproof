@@ -16,19 +16,14 @@ public static partial class Api
     [JSExport]
     public static string Check(string text, string rules, [JSMarshalAs<JSType.Array<JSType.Number>>] double[] cuts)
     {
-        IReadOnlyList<Subtitle> subtitles;
-        try
-        {
-            subtitles = SubRip.Parse(text);
-        }
-        catch (FormatException e)
-        {
-            return Json(new CheckResponse(e.Message, [], [], []));
-        }
+        var subtitles = SubRip.Parse(text);
+        var unreadable = SubRip.Unreadable(text);
+        if (subtitles.Count == 0 && unreadable.Count > 0)
+            return Json(new CheckResponse($"Line {unreadable[0].Line}: expected times such as 00:00:01,000 --> 00:00:02,500.", [], [], [], []));
 
         var parsed = Rules.Parse(rules);
         var problems = Checks.Run(subtitles, parsed, cuts);
-        return Json(new CheckResponse(null, [.. subtitles.Select(Response)], problems, [.. problems.Select(p => Fixes.For(subtitles, parsed, cuts, p) is Subtitle s ? Response(s) : null)]));
+        return Json(new CheckResponse(null, [.. subtitles.Select(Response)], problems, [.. problems.Select(p => Fixes.For(subtitles, parsed, cuts, p) is Subtitle s ? Response(s) : null)], unreadable));
     }
 
     /// <summary>The file's text with one subtitle changed; times are in seconds.</summary>
@@ -100,10 +95,10 @@ public static partial class Api
 }
 
 /// <summary>
-/// What a check answers: why the file couldn't be read, or its subtitles, their problems and for each
-/// problem its subtitle as fixed, or null.
+/// What a check answers: why the file couldn't be read, or its subtitles, their problems, for each
+/// problem its subtitle as fixed, or null, and the parts that couldn't be read.
 /// </summary>
-internal sealed record CheckResponse(string? Error, IReadOnlyList<SubtitleResponse> Subtitles, IReadOnlyList<Problem> Problems, IReadOnlyList<SubtitleResponse?> Fixes);
+internal sealed record CheckResponse(string? Error, IReadOnlyList<SubtitleResponse> Subtitles, IReadOnlyList<Problem> Problems, IReadOnlyList<SubtitleResponse?> Fixes, IReadOnlyList<UnreadableBlock> Unreadable);
 
 /// <summary>A file changed: its text and the place to go on from, or why it couldn't be.</summary>
 internal sealed record EditResponse(string? Text, int Place, string? Error);

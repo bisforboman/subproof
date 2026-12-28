@@ -47,3 +47,11 @@
   - Why: a list loaded before its video, or during a search, was lost, and stopping a search threw away what it had found
   - Status: Done 2026-12-27. A list loaded before any video that plays stays for the one that comes; another video
     after that clears it. A search that is stopped or fails keeps what it found, or the cuts from before if those are more
+
+- Read a subtitle with a blank line inside its text
+  - Why: one such subtitle made the page refuse the whole file; FFmpeg reads it
+  - Status: Done 2026-12-28 (`SubRip.Parse`, `SubRip.Unreadable`). Text after a blank line belongs to the subtitle before
+    it, and the blank line counts as a line, so it is usually found as too many lines; FFmpeg drops it. What has times
+    that can't be read, or comes before the first subtitle, is in the list by its line, isn't checked and stays in the
+    file; FFmpeg takes such times for the text of the subtitle before. A block that has lost its times altogether is
+    still read as that text, as FFmpeg does

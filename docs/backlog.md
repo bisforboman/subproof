@@ -4,11 +4,6 @@ Next is in priority order. A finished item moves to `docs/backlog-done.md`.
 
 ## Next
 
-- Read a subtitle with a blank line inside its text
-  - Why: one such subtitle makes the page refuse the whole file ("Line 5: expected times"); FFmpeg reads it, seen
-    2026-12-27. A block that can't be read at all should be a problem in the list, with the rest still checked
-  - Status: Next
-
 - Say how much to cut from a subtitle that is too fast and has no room
   - Why: it has no automatic fix, so a person shortens it and wants to know by how much
   - Status: Next
