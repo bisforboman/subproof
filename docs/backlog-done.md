@@ -55,3 +55,11 @@
     that can't be read, or comes before the first subtitle, is in the list by its line, isn't checked and stays in the
     file; FFmpeg takes such times for the text of the subtitle before. A block that has lost its times altogether is
     still read as that text, as FFmpeg does
+
+- Compare SubRip.Parse with FFmpeg's reading of the same files
+  - Why: the plan's reference for reading; blank lines inside a text and odd numbering are where readers differ
+  - Status: Done 2026-12-28 (`FFmpegTests`: picked files and 60 random ones). It found that subtitles without a blank line
+    between them were read as one, and that an edit turned rare characters (U+2028, U+0085, form feed) into line breaks.
+    Different on purpose: subtitles without text are kept, to be reported; times not written as the format has them
+    (0:0:1,5, minutes past 59) are reported, not guessed; and a text's last line of digits before a blank line and times
+    without a number stays text

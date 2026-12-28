@@ -74,6 +74,49 @@ public class SubRipTests
     public void Reads_a_blank_line_between_the_number_and_the_times() =>
         Assert.Equal([New(1, "One"), New(3, "Two")], SubRip.Parse("1\n00:00:01,000 --> 00:00:02,000\nOne\n\n2\n\n00:00:03,000 --> 00:00:04,000\nTwo\n"));
 
+    [Theory]
+    [InlineData("1\n00:00:01,000 --> 00:00:02,000\nOne\n2\n00:00:03,000 --> 00:00:04,000\nTwo\n", "One")]
+    [InlineData("00:00:01,000 --> 00:00:02,000\nOne\n00:00:03,000 --> 00:00:04,000\nTwo", "One")]
+    [InlineData("1\n00:00:01,000 --> 00:00:02,000\n2\n00:00:03,000 --> 00:00:04,000\nTwo\n", "")]
+    [InlineData("1\n00:00:01,000 --> 00:00:02,000\n1984\n2\n00:00:03,000 --> 00:00:04,000\nTwo\n", "1984")]
+    public void Reads_two_without_a_blank_line_between_them(string file, string first)
+    {
+        Assert.Equal([New(1, first), New(3, "Two")], SubRip.Parse(file));
+        Assert.Equal(file, SubRip.Update(file, SubRip.Parse(file)));
+        string two = SubRip.Replace(file, 0, 1, []);
+        Assert.Equal([New(3, "Two")], SubRip.Parse(two));
+        Assert.Equal([New(1, "One"), New(3, "Two")], SubRip.Parse(SubRip.Replace(two, 0, 0, [New(1, "One")])));
+    }
+
+    [Theory]
+    [InlineData("go --> there")]
+    [InlineData("Open 10:00 -> 18:00")]
+    [InlineData("10:30:00 is when")]
+    [InlineData("One\n\ngo --> there")]
+    [InlineData("1984")]
+    [InlineData("One\n1984")]
+    [InlineData("One\u2028x\u0085y\fz")]
+    public void Keeps_text_that_only_looks_like_something_else(string text)
+    {
+        string file = $"00:00:01,000 --> 00:00:02,000\n{text}\n\n00:00:03,000 --> 00:00:04,000\nTwo\n";
+        Assert.Equal([New(1, text), New(3, "Two")], SubRip.Parse(file));
+        Assert.Contains(text, SubRip.Update(file, [New(1, text), New(3, "Three")]), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("00:00:03,000 -> 00:00:04,000")]
+    [InlineData("00:00:03,000 \u2192 00:00:04,000")]
+    [InlineData("00:00:03,000 00:00:04,000")]
+    [InlineData("00:03,000 --> 00:04,000")]
+    [InlineData("00:00:03,5 --> 00:00:04,5")]
+    [InlineData("x --> 00:00:04,000")]
+    public void Times_that_cannot_be_read_are_not_taken_for_text(string times)
+    {
+        string file = $"1\n00:00:01,000 --> 00:00:02,000\nOne\n2\n{times}\nTwo\n";
+        Assert.Equal([New(1, "One")], SubRip.Parse(file));
+        Assert.Equal(new UnreadableBlock(5, 1, $"2\n{times}\nTwo"), Assert.Single(SubRip.Unreadable(file)));
+    }
+
     [Fact]
     public void Changing_the_times_keeps_a_blank_line_and_changing_the_text_takes_it_out()
     {

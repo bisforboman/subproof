@@ -21,7 +21,7 @@ asked for; the video is read in the browser and never sent. [The plan](docs/plan
 
 ## Building
 
-Needs the .NET 10 SDK.
+Needs the .NET 10 SDK, and FFmpeg for the tests.
 
 ```
 dotnet test Subproof.slnx

@@ -12,10 +12,6 @@ Next is in priority order. A finished item moves to `docs/backlog-done.md`.
   - Why: step 1 of the plan
   - Status: Next
 
-- Compare SubRip.Parse with FFmpeg's reading of the same files
-  - Why: the plan's reference for reading; blank lines inside a text and odd numbering are where readers differ
-  - Status: Next
-
 - Download in the encoding the file came in
   - Why: the plan says subtitles nobody edited come out exactly as they went in, but the download is always UTF-8 without
     a byte order mark, also for a UTF-16 file or a Windows-1252 one (there the page says so), and mixed line endings

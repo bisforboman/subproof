@@ -7,8 +7,8 @@ namespace Subproof;
 public static partial class SubRip
 {
     /// <summary>
-    /// Reads a file's text: an optional number, a line of times and the text, up to the blank lines before the next one.
-    /// A blank line with more text after it is part of the text. The numbers aren't kept. Times that overlap or run
+    /// Reads a file's text: an optional number, a line of times and the text, up to the next one. Blank lines between them
+    /// aren't needed, and one with more text after it is part of the text. The numbers aren't kept. Times that overlap or run
     /// backwards are kept as written, for the checks to report. What can't be read is left out: see <see cref="Unreadable"/>.
     /// </summary>
     public static IReadOnlyList<Subtitle> Parse(string text)
@@ -133,7 +133,7 @@ public static partial class SubRip
     // What follows the times on their line: positions, as a rule.
     private static string After(string[] lines, Block block) => lines[block.First - 1][(block.Times!.Groups[8].Index + block.Times.Groups[8].Length)..];
 
-    private static string[] Lines(string text) => text.TrimStart('\uFEFF').ReplaceLineEndings("\n").Split('\n');
+    private static string[] Lines(string text) => text.TrimStart('\uFEFF').Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Split('\n');
 
     private static Subtitle Read(string[] lines, Block block) =>
         new(Time(block.Times!, 1), Time(block.Times!, 5), string.Join('\n', lines[block.First..block.End]));
@@ -143,51 +143,41 @@ public static partial class SubRip
     // The file's subtitles, and what can't be read between them.
     private static List<Block> Blocks(string[] lines)
     {
-        var blocks = new List<Block>();
-        int start = Filled(lines, 0);
-        while (start < lines.Length)
+        int[] filled = [.. Enumerable.Range(0, lines.Length).Where(i => !string.IsNullOrWhiteSpace(lines[i]))];
+        if (filled.Length == 0)
+            return [];
+
+        // Each line of times begins a subtitle, also without a blank line before it, at the number before it if there is one.
+        var begins = new List<(int At, int Times)>();
+        for (int i = 0; i < filled.Length; i++)
         {
-            var (numbered, at) = Heading(lines, start);
-            var times = at < lines.Length ? Times().Match(lines[at]) : Match.Empty;
-            int first = at + 1, next = Math.Min(first, lines.Length), end;
+            if (LikeTimes().IsMatch(lines[filled[i]]))
+                begins.Add((i > 0 && IsNumberOf(lines, filled[i - 1], filled[i]) ? i - 1 : i, filled[i]));
+        }
 
-            // Text after a blank line belongs to the subtitle before it, unless another begins there.
-            do
-            {
-                end = next;
-                while (end < lines.Length && !string.IsNullOrWhiteSpace(lines[end]))
-                    end++;
-                next = Filled(lines, end);
-            }
-            while (next < lines.Length && !Begins(lines, next));
+        var blocks = new List<Block>();
+        if (begins.Count == 0 || begins[0].At > 0)
+        {
+            bool numbered = IsNumber(lines[filled[0]]);
+            int end = filled[begins.Count == 0 ? ^1 : begins[0].At - 1] + 1;
+            blocks.Add(new Block(null, filled[0], numbered, Math.Min(filled[0] + (numbered ? 2 : 1), end), end));
+        }
 
-            blocks.Add(new Block(times.Success ? times : null, start, numbered, first, end));
-            start = next;
+        for (int i = 0; i < begins.Count; i++)
+        {
+            var (at, line) = begins[i];
+            var times = Times().Match(lines[line]);
+            int last = i + 1 < begins.Count ? begins[i + 1].At - 1 : filled.Length - 1;
+            blocks.Add(new Block(times.Success ? times : null, filled[at], filled[at] < line, line + 1, filled[last] + 1));
         }
 
         return blocks;
     }
 
-    // The first line from this one on that isn't blank.
-    private static int Filled(string[] lines, int from)
-    {
-        while (from < lines.Length && string.IsNullOrWhiteSpace(lines[from]))
-            from++;
-        return from;
-    }
-
-    // Whether there is a number here, and the line where the times should be: right after it, or after blank lines if
-    // that is where they are.
-    private static (bool Numbered, int Times) Heading(string[] lines, int start)
-    {
-        if (!IsNumber(lines[start]))
-            return (false, start);
-        int filled = Filled(lines, start + 1);
-        return (true, filled < lines.Length && LikeTimes().IsMatch(lines[filled]) ? filled : start + 1);
-    }
-
-    private static bool Begins(string[] lines, int start) =>
-        Heading(lines, start).Times is int at && at < lines.Length && LikeTimes().IsMatch(lines[at]);
+    // Whether a line is the number of the times after it: right before them, or on its own between blank lines. The last
+    // line of a text can be digits too ("1984").
+    private static bool IsNumberOf(string[] lines, int line, int times) =>
+        IsNumber(lines[line]) && (line == times - 1 || line == 0 || string.IsNullOrWhiteSpace(lines[line - 1]));
 
     private static string Clock(TimeSpan time)
     {
@@ -195,7 +185,7 @@ public static partial class SubRip
         return string.Create(CultureInfo.InvariantCulture, $"{ms / 3600000:00}:{ms / 60000 % 60:00}:{ms / 1000 % 60:00},{ms % 1000:000}");
     }
 
-    private static bool IsNumber(string line) => line.Trim().All(char.IsAsciiDigit);
+    private static bool IsNumber(string line) => Number().IsMatch(line);
 
     private static TimeSpan Time(Match match, int group)
     {
@@ -207,8 +197,12 @@ public static partial class SubRip
     [GeneratedRegex(@"^\s*([0-9]{1,3}):([0-5][0-9]):([0-5][0-9])[,.]([0-9]{3})\s*-->\s*([0-9]{1,3}):([0-5][0-9]):([0-5][0-9])[,.]([0-9]{3})(?:\s.*)?$")]
     private static partial Regex Times();
 
-    // A line meant as times, right or wrong: what has it isn't text.
-    [GeneratedRegex(@"-->|^\s*[0-9]+:[0-9]+:[0-9]+")]
+    [GeneratedRegex(@"^\s*-?[0-9]+\s*$")]
+    private static partial Regex Number();
+
+    // A line meant as times, right or wrong, and so not text: with a time, down to the seconds, beside an arrow, or with a
+    // time as the format writes it at its start. "Open 10:00 -> 18:00" and "10:30:00 is when" are text.
+    [GeneratedRegex(@"[0-9]\s*:\s*[0-9]+\s*[:,.]\s*[0-9].*(?:[-\u2013\u2014]>|\u2192)|(?:[-\u2013\u2014]>|\u2192).*[0-9]\s*:\s*[0-9]+\s*[:,.]\s*[0-9]|^\s*[0-9]+:[0-9]+:[0-9]+[,.][0-9]")]
     private static partial Regex LikeTimes();
 
     // A subtitle in the file: its times' match (null if they can't be read), its first line, whether that is its number,

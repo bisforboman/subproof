@@ -36,7 +36,8 @@ What it is to be, in which order, and the limits: docs/plan.md. The work: docs/b
   `SubRip.Update` writes only what differs, `SubRip.Replace` puts
   subtitles in or takes them out (and numbers the file again), with `Edits` deciding their times and text. The page's truth is the file's text (`file.text` in `app.js`): every change goes
   through `change()`, one after another, and undo is the texts before.
-- `tests/Subproof.Tests`: xunit.
+- `tests/Subproof.Tests`: xunit. `FFmpegTests` compares `SubRip.Parse` with ffprobe, which must be on the PATH; what
+  differs on purpose is listed there.
 - `tools/page-check`: the published page in Chrome (`dotnet publish src/Subproof.App -c Release -o out/publish`, `npm ci
   --prefix tools/page-check`, `node tools/page-check/check.cjs out/publish/wwwroot [screenshots' folder]`; `CHROME` names
   another executable).
