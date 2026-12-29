@@ -30,14 +30,11 @@ EBU STL, image-based or burned-in subtitles; subtitle tracks inside a video file
 | Line length and count | 42 characters, 2 lines | Break the line again |
 | Time on screen | 5/6 s to 7 s | Extend when too short |
 | Overlap and gap | 2 frames between subtitles | End the first one earlier |
-| Beside a cut | 12 frames (placeholder, no source yet) | End the gap before the cut, or start on it |
+| Beside a cut | 12 frames (Netflix: half a second, see limits.md) | End the gap before the cut, or start on it |
 | End of programme | Nothing after the last frame | End with the picture |
 
-All limits adjustable. Speed, line length, duration and gap are Netflix's **as quoted in search results**, not yet read
-in the guides themselves:
-[general requirements](https://backlothelp.netflix.com/hc/en-us/articles/215758617),
-[timing](https://backlothelp.netflix.com/hc/en-us/articles/360051554394-Timed-Text-Style-Guide-Subtitle-Timing-Guidelines),
-[template](https://backlothelp.netflix.com/hc/en-us/articles/219375728). Swedish limits are not confirmed.
+All limits adjustable. They are Netflix's, from its guides, read in full on 2026-12-29: [limits.md](limits.md) says where
+each one is and what the guides say that isn't checked. Swedish broadcasters' limits are not confirmed.
 
 ## How it is built
 
