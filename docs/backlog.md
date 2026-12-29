@@ -4,8 +4,9 @@ Next is in priority order. A finished item moves to `docs/backlog-done.md`.
 
 ## Next
 
-- Compare SubtitleFile.Parse with FFmpeg's reading of the same files
-  - Why: the plan's reference for reading; blank lines inside a text and odd numbering are where readers differ
+- Say where the blank line between two subtitles is missing
+  - Why: both are read, as FFmpeg does, but a player that needs the blank line shows the second one's number and times as
+    text. Seen 2026-12-29 in the comparison with FFmpeg
   - Status: Next
 
 - The video's frame rate without finding the cuts

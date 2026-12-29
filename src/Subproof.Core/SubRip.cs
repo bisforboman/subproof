@@ -19,11 +19,12 @@ internal sealed partial class SubRip : FileFormat
             var times = at < lines.Length ? Times().Match(lines[at]) : Match.Empty;
             int first = at + 1, next = Math.Min(first, lines.Length), end;
 
-            // Text after a blank line belongs to the subtitle before it, unless another begins there.
+            // Text after a blank line belongs to the subtitle before it, unless another begins there. Without a blank line
+            // one begins too, but only at times that can be read.
             do
             {
                 end = next;
-                while (end < lines.Length && !string.IsNullOrWhiteSpace(lines[end]))
+                while (end < lines.Length && !string.IsNullOrWhiteSpace(lines[end]) && !HasTimes(lines, end))
                     end++;
                 next = Filled(lines, end);
             }
@@ -53,6 +54,10 @@ internal sealed partial class SubRip : FileFormat
         int filled = Filled(lines, start + 1);
         return (true, filled < lines.Length && LikeTimes().IsMatch(lines[filled]) ? filled : start + 1);
     }
+
+    // Whether there are times here, or a number with times right after it.
+    private static bool HasTimes(string[] lines, int at) =>
+        Times().IsMatch(lines[at]) || (IsNumber(lines[at]) && at + 1 < lines.Length && Times().IsMatch(lines[at + 1]));
 
     private static bool Begins(string[] lines, int start) =>
         Heading(lines, start).Times is int at && at < lines.Length && LikeTimes().IsMatch(lines[at]);

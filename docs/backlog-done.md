@@ -75,3 +75,11 @@
     times with a comma, is in the list. The header, styles, comments, settings and cues' names stay in the file; the video
     shows the settings, not the styles or regions. Cues are numbered again only where all their names are numbers. &amp;
     is edited as &. The download is always UTF-8, as the format has to be. Two voices are never joined on a line
+
+- Compare SubtitleFile.Parse with FFmpeg's reading of the same files
+  - Why: the plan's reference for reading; blank lines inside a text and odd numbering are where readers differ
+  - Status: Done 2026-12-29 (`FfmpegTests`, with ffprobe's packets; skipped where there is none, except in CI). It found
+    two faults: a subtitle without a blank line before it was read as the text of the one before, and a line was ended at
+    form feeds and U+0085, U+2028 and U+2029. Different on purpose: blank lines in a text are kept, subtitles without
+    text, out of order or there twice are too, and times FFmpeg guesses at are said instead. Only SubRip: FFmpeg 6.1
+    misses WebVTT cues that browsers show

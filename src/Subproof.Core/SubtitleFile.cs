@@ -199,8 +199,8 @@ public static partial class SubtitleFile
         return new TimeSpan(0, Part(0), Part(1), Part(2), Part(3));
     }
 
-    // What .NET takes for a line's end (string.ReplaceLineEndings).
-    [GeneratedRegex(@"\r\n|[\r\n\f\u0085\u2028\u2029]")]
+    // Not the others .NET knows (string.ReplaceLineEndings): neither FFmpeg nor WebVTT ends a line at them.
+    [GeneratedRegex(@"\r\n?|\n")]
     private static partial Regex LineEnding();
 }
 

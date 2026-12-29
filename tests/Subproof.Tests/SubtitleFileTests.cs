@@ -188,6 +188,15 @@ public class SubtitleFileTests
             StringComparison.Ordinal);
 
     [Fact]
+    public void Without_a_blank_line_between_two_each_is_still_edited_on_its_own()
+    {
+        const string one = "1\n00:00:01,000 --> 00:00:02,000\nOne\n", three = "00:00:05,000 --> 00:00:06,000\nThree\n", file = one + "2\n" + three;
+        Assert.Equal(one.Replace("One", "New", StringComparison.Ordinal) + "2\n" + three, SubtitleFile.Update(file, [New(1, "New"), New(5, "Three")]));
+        Assert.Equal("1\n" + three, SubtitleFile.Replace(file, 0, 1, []));
+        Assert.Equal([New(1, "One"), New(3, "New"), New(5, "Three")], SubtitleFile.Parse(SubtitleFile.Replace(file, 1, 0, [New(3, "New")])));
+    }
+
+    [Fact]
     public void A_file_without_numbers_gets_none() =>
         Assert.Equal("00:00:01,000 --> 00:00:02,000\nA\n\n00:00:03,000 --> 00:00:04,000\n", SubtitleFile.Replace("00:00:01,000 --> 00:00:02,000\nA\n", 1, 0, [New(3, "")]));
 }
