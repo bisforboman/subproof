@@ -120,6 +120,25 @@ public class SubtitleFileTests
             SubtitleFile.Replace(Close, 1, 0, [New(2, "New")]));
     }
 
+    [Theory]
+    [InlineData("1\r\n[1]\r\nOne\r\n2\r\n[3]\r\nTwo\r\n3\r\n[5]\r\nThree\r\n", new[] { 1, 2 }, "1\r\n[1]\r\nOne\r\n2\r\n[3]\r\nTwo\r\n\r\n3\r\n[5]\r\nThree\r\n", "1\r\n[1]\r\nOne\r\n\r\n2\r\n[3]\r\nTwo\r\n\r\n3\r\n[5]\r\nThree\r\n")]
+    [InlineData("[1]\n[3]\nTwo\n\n[5]\nThree", new[] { 1 }, "[1]\n[3]\nTwo\n\n[5]\nThree", "[1]\n\n[3]\nTwo\n\n[5]\nThree")]
+    [InlineData("1\n[1]\nOne\n\n2\n[3]\nTwo\n \n3\n[5]\nThree\n", new int[0], null, null)]
+    [InlineData("\uFEFF1\n[1]\nOne\n\n2\n\n[3]\nTwo\n\n\n\n3\n[5]\nThree\n", new int[0], null, null)]
+    [InlineData("WEBVTT\n[1]\nOne\n[3]\nTwo\n[5]\nThree\n", new int[0], null, null)]
+    public void Finds_a_missing_blank_line_and_puts_it_in(string file, int[] places, string? third, string? all)
+    {
+        string Times(string text) => new[] { 1, 3, 5 }.Aggregate(text, (t, s) => t.Replace($"[{s}]", $"00:00:0{s}.000 --> 00:00:0{s + 1}.000", StringComparison.Ordinal));
+        file = Times(file);
+        Assert.Equal(places, SubtitleFile.MissingBlankLines(file).Select(p => p.Index));
+        Assert.Equal(third is null ? file : Times(third), SubtitleFile.AddBlankLines(file, 2));
+        string added = SubtitleFile.AddBlankLines(file);
+        Assert.Equal(all is null ? file : Times(all), added);
+        Assert.Empty(SubtitleFile.MissingBlankLines(added));
+        Assert.Equal(3, SubtitleFile.Parse(file).Count);
+        Assert.Equal(SubtitleFile.Parse(file), SubtitleFile.Parse(added));
+    }
+
     [Fact]
     public void Doubled_line_endings_are_one_and_are_kept()
     {

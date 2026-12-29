@@ -89,6 +89,11 @@
   - Status: Done 2026-12-28 (`SubtitleFile.OddTimes`, `WriteOddTimes`). The fix writes the same times the usual way;
     where nobody makes it, they stay as they are in the file
 
+- Say where the blank line between two SubRip subtitles is missing
+  - Why: both are read, as FFmpeg does, but some players may show the second one's number and times as text
+  - Status: Done 2026-12-29 (`SubtitleFile.MissingBlankLines`, `AddBlankLines`), always on, with a fix that puts the line
+    in. Not for WebVTT, where the times are enough to begin the next one
+
 - The video's frame rate without finding the cuts
   - Why: gaps and cuts are counted in frames, and until the cuts were found the rules' 25 was used, also for a 24 frames a
     second video with a list of cuts loaded

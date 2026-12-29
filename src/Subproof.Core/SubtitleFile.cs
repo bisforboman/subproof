@@ -81,6 +81,36 @@ public static partial class SubtitleFile
     }
 
     /// <summary>
+    /// The subtitles right after another's text, without the blank line some players need to tell them apart: a
+    /// <see cref="ProblemKind.NoBlankLine"/> for each. Only SubRip has any: in WebVTT the times are enough.
+    /// </summary>
+    public static IReadOnlyList<Problem> MissingBlankLines(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        string[] lines = Lines(text);
+        return WebVtt.Is(text) ? [] : [.. Subtitles(Format(text).Blocks(lines)).Index().Where(b => IsClose(lines, b.Item)).Select(b => new Problem(ProblemKind.NoBlankLine, b.Index, 0, 0))];
+    }
+
+    /// <summary>The file's text with those blank lines put in: before one subtitle, or all.</summary>
+    public static string AddBlankLines(string text, int? place = null)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        if (WebVtt.Is(text))
+            return text;
+        var (lines, endings) = Split(text);
+        List<(string Text, string Ending)> written = [.. lines.Zip(endings)];
+
+        // From the last one, so that the places of those before it stay.
+        foreach (var (i, block) in Subtitles(Format(text).Blocks(lines)).Index().Reverse())
+        {
+            if ((place is null || place == i) && IsClose(lines, block))
+                written.Insert(block.Start, ("", endings[block.Start - 1]));
+        }
+
+        return Join(text, written);
+    }
+
+    /// <summary>
     /// The file's text with its subtitles changed to these, one for each it has, in its order. Only what differs is
     /// written: the rest, positions, numbers and each line's ending too, stays as it was.
     /// </summary>
@@ -202,6 +232,8 @@ public static partial class SubtitleFile
 
         return joined.ToString();
     }
+
+    private static bool IsClose(string[] lines, Block block) => block.Start > 0 && !string.IsNullOrWhiteSpace(lines[block.Start - 1]);
 
     // What follows the times on their line: positions, as a rule.
     private static string After(string[] lines, Block block) => lines[block.First - 1][(block.Times!.Groups[8].Index + block.Times.Groups[8].Length)..];
