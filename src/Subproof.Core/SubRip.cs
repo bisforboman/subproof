@@ -64,9 +64,9 @@ internal sealed partial class SubRip : FileFormat
     private static bool Begins(string[] lines, int start) =>
         (Heading(lines, start).Times is int at && at < lines.Length && LikeTimes().IsMatch(lines[at])) || AreTimes(lines, start + 1);
 
-    // Right after a line of text, only times that can be read tell: a text can have an arrow or a clock in it.
+    // Right after a line of text: the times, or their number.
     private static bool BeginsInText(string[] lines, int start) =>
-        AreTimes(lines, start) || (IsNumber(lines[start]) && AreTimes(lines, start + 1));
+        LikeTimes().IsMatch(lines[start]) || (IsNumber(lines[start]) && start + 1 < lines.Length && LikeTimes().IsMatch(lines[start + 1]));
 
     private static bool AreTimes(string[] lines, int at) => at < lines.Length && Times().IsMatch(lines[at]);
 
@@ -79,7 +79,8 @@ internal sealed partial class SubRip : FileFormat
     [GeneratedRegex(@"^[\s\uFEFF]*[0-9]{2,3}:[0-5][0-9]:[0-5][0-9][,.][0-9]{3}\s*-->\s*[0-9]{2,3}:[0-5][0-9]:[0-5][0-9][,.]")]
     private static partial Regex UsualTimes();
 
-    // A line meant as times, right or wrong: what has it isn't text.
-    [GeneratedRegex(@"-->|^\s*[0-9]+:[0-9]+:[0-9]+")]
+    // A line meant as times, right or wrong, and so not text: with a time, down to the seconds, beside an arrow, with
+    // the format's own arrow between two times, or with a time and its milliseconds at its start. "go --> there", "Open 10:00 -> 18:00" and "10:30:00 is when" are text.
+    [GeneratedRegex(@"[0-9]\s*:\s*[0-9]+\s*[:,.]\s*[0-9].*(?:[-\u2013\u2014]>|\u2192)|(?:[-\u2013\u2014]>|\u2192).*[0-9]\s*:\s*[0-9]+\s*[:,.]\s*[0-9]|[0-9]\s*:\s*[0-9]+\s*-->\s*[0-9]+\s*:|^[\s\uFEFF]*[0-9]+:[0-9]+:[0-9]+[,.][0-9]")]
     private static partial Regex LikeTimes();
 }

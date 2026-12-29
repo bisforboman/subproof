@@ -70,6 +70,28 @@ public class SubtitleFileTests
         Assert.Equal(file, SubtitleFile.Update(file, SubtitleFile.Parse(file)));
     }
 
+    [Theory]
+    [InlineData("00:00:03,000 -> 00:00:04,000")]
+    [InlineData("00:00:03,000 \u2192 00:00:04,000")]
+    [InlineData("00:00:03,000 00:00:04,000")]
+    [InlineData("00:03,000 --> 00:04,000")]
+    [InlineData("00:03 --> 00:04")]
+    [InlineData("00:00:03,5 --> 00:00:04,5")]
+    [InlineData("x --> 00:00:04,000")]
+    public void Times_that_cannot_be_read_are_not_taken_for_text(string times)
+    {
+        foreach (string blank in (string[])["", "\n"])
+        {
+            foreach (string number in (string[])["", "2\n"])
+            {
+                string file = $"1\n00:00:01,000 --> 00:00:02,000\nOne\n{blank}{number}{times}\nTwo\n";
+                Assert.Equal([New(1, "One")], SubtitleFile.Parse(file));
+                Assert.Equal($"{number}{times}\nTwo", Assert.Single(SubtitleFile.Unreadable(file)).Text);
+                Assert.Equal(file, SubtitleFile.Update(file, SubtitleFile.Parse(file)));
+            }
+        }
+    }
+
     [Fact]
     public void Reads_a_blank_line_between_the_number_and_the_times() =>
         Assert.Equal([New(1, "One"), New(3, "Two")], SubtitleFile.Parse("1\n00:00:01,000 --> 00:00:02,000\nOne\n\n2\n\n00:00:03,000 --> 00:00:04,000\nTwo\n"));
