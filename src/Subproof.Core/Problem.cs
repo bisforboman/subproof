@@ -38,6 +38,12 @@ public enum ProblemKind
 
     /// <summary>Its times aren't written in the usual way (<see cref="SubtitleFile.OddTimes"/>). Neither value says anything.</summary>
     OddTimes,
+
+    /// <summary>
+    /// There is no blank line before it in the file (<see cref="SubtitleFile.MissingBlankLines"/>). Neither value says
+    /// anything.
+    /// </summary>
+    NoBlankLine,
 }
 
 /// <summary>One problem: the subtitle's place in the list checked (from 0), what was measured and the limit it breaks.</summary>

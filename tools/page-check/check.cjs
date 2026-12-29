@@ -436,6 +436,18 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
       await summary.filter({ hasText: 'No problems found' }).waitFor();
       assert.equal((await fetched()).toString(), odd.replace('0:0:1,000 --> 0:0:3,000', '00:00:01,000 --> 00:00:03,000').replace('00:00:60,000', '00:01:00,000'));
 
+      // No blank line between two: said, and put in, one or all, along with another fix.
+      const close = '1\n00:00:01,000 --> 00:00:02,000\nOne\n2\n00:00:03,000 --> 00:00:04,000\nTwo\n3\n00:00:05,000 --> 00:00:05,500\nYes.\n';
+      await pick('close.srt', Buffer.from(close));
+      await summary.filter({ hasText: '3 problems' }).waitFor();
+      assert.match((await problems.allTextContents())[0], /^No blank line before it/);
+      if (shots) await page.screenshot({ path: `${shots}/close-${width}.png`, fullPage: true });
+      await page.getByRole('button', { name: 'Fix: add the blank line' }).first().click();
+      await summary.filter({ hasText: '2 problems' }).waitFor();
+      await page.click('#fix-all');
+      await summary.filter({ hasText: 'No problems found' }).waitFor();
+      assert.equal((await fetched()).toString(), close.replace('One\n', 'One\n\n').replace('Two\n', 'Two\n\n').replace('05,500', '05,833'));
+
       await pick('broken.srt', Buffer.from('not a subtitle'));
       await page.locator('#status.error', { hasText: 'Line 1:' }).waitFor();
       assert.equal(await page.isVisible('#result'), false);

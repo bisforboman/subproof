@@ -24,8 +24,8 @@ public static partial class Api
             return Json(new CheckResponse($"Line {unreadable[0].Line}: expected times such as {times}.", times, [], [], [], []));
 
         var parsed = Rules.Parse(rules);
-        Problem[] problems = [.. SubtitleFile.OddTimes(text).Concat(Checks.Run(subtitles, parsed, cuts)).OrderBy(p => p.Index)];
-        return Json(new CheckResponse(null, times, [.. subtitles.Zip(SubtitleFile.Settings(text), (s, settings) => Response(s) with { Settings = vtt ? settings : null })], problems, [.. problems.Select(p => (p.Kind == ProblemKind.OddTimes ? subtitles[p.Index] : Fixes.For(subtitles, parsed, cuts, p)) is Subtitle s ? Response(s) : null)], unreadable));
+        Problem[] problems = [.. SubtitleFile.MissingBlankLines(text).Concat(SubtitleFile.OddTimes(text)).Concat(Checks.Run(subtitles, parsed, cuts)).OrderBy(p => p.Index)];
+        return Json(new CheckResponse(null, times, [.. subtitles.Zip(SubtitleFile.Settings(text), (s, settings) => Response(s) with { Settings = vtt ? settings : null })], problems, [.. problems.Select(p => (p.Kind is ProblemKind.OddTimes or ProblemKind.NoBlankLine ? subtitles[p.Index] : Fixes.For(subtitles, parsed, cuts, p)) is Subtitle s ? Response(s) : null)], unreadable));
     }
 
     /// <summary>The file's text with one subtitle changed; times are in seconds.</summary>
@@ -40,6 +40,10 @@ public static partial class Api
     /// <summary>The file's text with one subtitle's times, the same ones, written in the usual way.</summary>
     [JSExport]
     public static string WriteTimes(string text, int index) => SubtitleFile.WriteOddTimes(text, index);
+
+    /// <summary>The file's text with a blank line before one subtitle.</summary>
+    [JSExport]
+    public static string AddBlankLine(string text, int index) => SubtitleFile.AddBlankLines(text, index);
 
     /// <summary>Puts an empty subtitle in at a time, in seconds. Answers <see cref="EditResponse"/> as JSON, as do the next three.</summary>
     [JSExport]
@@ -74,7 +78,7 @@ public static partial class Api
     /// <summary>The file's text with every problem fixed that has a fix.</summary>
     [JSExport]
     public static string FixAll(string text, string rules, [JSMarshalAs<JSType.Array<JSType.Number>>] double[] cuts) =>
-        SubtitleFile.Update(SubtitleFile.WriteOddTimes(text), Fixes.All(SubtitleFile.Parse(text), Rules.Parse(rules), cuts));
+        SubtitleFile.Update(SubtitleFile.AddBlankLines(SubtitleFile.WriteOddTimes(text)), Fixes.All(SubtitleFile.Parse(text), Rules.Parse(rules), cuts));
 
     /// <summary>Reads a rules file's text. Answers <see cref="RulesResponse"/> as JSON.</summary>
     [JSExport]

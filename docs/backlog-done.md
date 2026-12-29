@@ -88,3 +88,8 @@
   - Why: 0:0:1,000 and 00:00:60,000 left their subtitles unchecked (docs/decisions/2026-12-28-odd-times.md)
   - Status: Done 2026-12-28 (`SubtitleFile.OddTimes`, `WriteOddTimes`). The fix writes the same times the usual way;
     where nobody makes it, they stay as they are in the file
+
+- Say where the blank line between two SubRip subtitles is missing
+  - Why: both are read, as FFmpeg does, but some players may show the second one's number and times as text
+  - Status: Done 2026-12-29 (`SubtitleFile.MissingBlankLines`, `AddBlankLines`), always on, with a fix that puts the line
+    in. Not for WebVTT, where the times are enough to begin the next one

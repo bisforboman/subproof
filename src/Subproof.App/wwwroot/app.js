@@ -21,6 +21,7 @@ const count = (n, word) => `${n} ${word}${Number(n) === 1 ? '' : 's'}`;
 const KINDS = {
   unreadable: ['Can\'t be read', p => `Not checked: no times that can be read on line ${p.line}, such as ${result.times}`],
   oddTimes: ['Odd times', () => 'Times not written as 00:00:00,000: some players may not read them'],
+  noBlankLine: ['No blank line', () => 'No blank line before it: some players may show its number and times as text'],
   noText: ['No text', () => 'No text'],
   endsBeforeItStarts: ['Ends before it starts', () => 'Ends when it starts, or before'],
   tooFast: ['Too fast', (p, fix) => `Too fast: ${over(p.value, 1)} characters per second, at most ${p.limit}${fix || p.excess == null ? '' : `. Cut ${count(p.excess, 'character')}, or make room for it to stay longer`}`],
@@ -188,14 +189,18 @@ function show() {
     };
     li.append(when, element('strong', KINDS[kindOf(p)][1](p, fix)), element('p', s.text || '(no text)'));
     if (fix) {
-      const odd = kindOf(p) === 'oddTimes';
-      const b = element('button', odd ? `Fix: write ${clock(s.start)} --> ${clock(s.end)}`.replaceAll('.', ',') : fix.text !== s.text ? 'Fix: break the lines again' : fix.start !== s.start ? `Fix: start at ${clock(fix.start)}` : `Fix: end at ${clock(fix.end)}`);
+      // Two are about how the file is written; the subtitle stays as it is.
+      const rewrite = {
+        oddTimes: { words: `Fix: write ${clock(s.start)} --> ${clock(s.end)}`.replaceAll('.', ','), make: (net, text) => net.WriteTimes(text, p.index) },
+        noBlankLine: { words: 'Fix: add the blank line', make: (net, text) => net.AddBlankLine(text, p.index) },
+      }[kindOf(p)];
+      const b = element('button', rewrite ? rewrite.words : fix.text !== s.text ? 'Fix: break the lines again' : fix.start !== s.start ? `Fix: start at ${clock(fix.start)}` : `Fix: end at ${clock(fix.end)}`);
       b.type = 'button';
       b.className = 'aside';
       b.onclick = () => {
         const fixed = `Subtitle ${p.index + 1} fixed.`;
-        if (!odd) edit(p.index, fix, fixed);
-        else if (!rearranging) change((net, text) => net.WriteTimes(text, p.index), fixed);
+        if (!rewrite) edit(p.index, fix, fixed);
+        else if (!rearranging) change(rewrite.make, fixed);
         $('summary').focus({ preventScroll: true });   // the button goes with its problem
       };
       li.append(b);
