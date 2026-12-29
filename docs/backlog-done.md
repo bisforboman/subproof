@@ -93,3 +93,9 @@
   - Why: both are read, as FFmpeg does, but some players may show the second one's number and times as text
   - Status: Done 2026-12-29 (`SubtitleFile.MissingBlankLines`, `AddBlankLines`), always on, with a fix that puts the line
     in. Not for WebVTT, where the times are enough to begin the next one
+
+- The video's frame rate without finding the cuts
+  - Why: gaps and cuts are counted in frames, and until the cuts were found the rules' 25 was used, also for a 24 frames a
+    second video with a list of cuts loaded
+  - Status: Done 2026-12-28 (`wwwroot/mp4.js`): read from an MP4's or MOV's tables when the video is added. Where they
+    don't say one (WebM, an MP4 in fragments, frames that last differently long) the rules' is used, and the page says so

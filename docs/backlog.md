@@ -4,11 +4,6 @@ Next is in priority order. A finished item moves to `docs/backlog-done.md`.
 
 ## Next
 
-- The video's frame rate without finding the cuts
-  - Why: gaps and cuts are counted in frames, and until the cuts are found the rules' 25 is used, also for a 24 frames a
-    second video with a list of cuts loaded (seen 2026-12-27). An MP4 says its rate in the tables `sound.js` reads
-  - Status: Next
-
 - Subtitles after the video's end
   - Why: with the video added, its length is known
   - Status: Next

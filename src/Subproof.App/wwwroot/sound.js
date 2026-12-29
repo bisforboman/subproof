@@ -2,6 +2,8 @@
 // own and decoded a minute at a time, so that an episode's video never has to fit in memory. Anything else is decoded
 // whole, up to WHOLE bytes.
 
+import { boxes, findMoov, first, name } from './mp4.js';
+
 export const RATE = 100;
 const WHOLE = 200e6;
 const PART = 60;   // seconds
@@ -91,32 +93,6 @@ async function aacTrack(file) {
   }
   return null;
 }
-
-async function findMoov(file) {
-  for (let at = 0; at + 8 <= file.size;) {
-    const head = new DataView(await file.slice(at, at + 16).arrayBuffer());
-    let size = head.getUint32(0), skip = 8;
-    if (size === 1 && head.byteLength === 16) [size, skip] = [Number(head.getBigUint64(8)), 16];
-    if (size === 0) size = file.size - at;
-    if (size < skip || !/^[\x20-\x7E]{4}$/.test(name(head, 4))) return null;
-    if (name(head, 4) === 'moov') return size > 200e6 ? null : new DataView(await file.slice(at + skip, at + size).arrayBuffer());
-    at += size;
-  }
-  return null;
-}
-
-const name = (view, at) => String.fromCharCode(view.getUint8(at), view.getUint8(at + 1), view.getUint8(at + 2), view.getUint8(at + 3));
-
-function* boxes(view, wanted, at = 0) {
-  while (at + 8 <= view.byteLength) {
-    const size = view.getUint32(at) || view.byteLength - at;
-    if (size < 8 || at + size > view.byteLength) return;
-    if (!wanted || name(view, at + 4) === wanted) yield new DataView(view.buffer, view.byteOffset + at + 8, size - 8);
-    at += size;
-  }
-}
-
-const first = (view, wanted, at) => view ? boxes(view, wanted, at).next().value ?? null : null;
 
 // The AudioSpecificConfig in the 'mp4a' entry's esds: the object type, the rate's index and the channels.
 function aacConfig(stsd) {
