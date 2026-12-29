@@ -34,6 +34,17 @@ public class FixesTests
     }
 
     [Fact]
+    public void One_on_screen_after_the_end_ends_with_it()
+    {
+        IEnumerable<Subtitle?> Fixed(params Subtitle[] subtitles) => Checks.Run(subtitles, Starting, end: 10.0104).Select(p => Fixes.For(subtitles, Starting, [], p, 10.0104));
+        Assert.Equal([At(8000, 10010)], Fixed(At(8000, 11000)));
+        Assert.Equal([At(8000, 10010)], Fixes.All([At(8000, 11000)], Starting, [], 10.0104));
+        Assert.Equal([null], Fixed(At(11000, 12000)));   // starts after it
+        Assert.Equal([null], Fixed(At(9500, 11000)));    // would be too short
+        Assert.Equal([null], Fixed(At(9500, 10000)));    // too short, with no room to stay longer
+    }
+
+    [Fact]
     public void One_too_short_or_too_fast_stays_longer()
     {
         Assert.Equal(At(1000, 1834), Fix([], At(1000, 1500)));

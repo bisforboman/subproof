@@ -41,15 +41,17 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
   };
   const h264 = ['-c:v', 'libx264', '-preset', 'ultrafast'];
   const rates = [
-    [film, 25],
-    [made('ntsc.mp4', ...h264), 23.976],
-    [made('milliseconds.mov', ...h264, '-video_track_timescale', '1000'), 23.976],
-    [made('24.mp4', '-r', '24', ...h264), 24],
-    [made('odd.mp4', '-r', '12.5', ...h264), 12.5],
-    [made('varying.mp4', '-vf', "select='not(mod(n,3))+gt(n,48)'", '-fps_mode', 'vfr', ...h264), null],
-    [made('fragments.mp4', ...h264, '-movflags', 'frag_keyframe+empty_moov'), null],
-    [made('film.webm', '-c:v', 'libvpx'), null],
-    [wav, null],
+    [film, 25, 40],
+    [made('ntsc.mp4', ...h264), 23.976, 4],
+    [made('milliseconds.mov', ...h264, '-video_track_timescale', '1000'), 23.976, 4],
+    [made('24.mp4', '-r', '24', ...h264), 24, 4],
+    [made('odd.mp4', '-r', '12.5', ...h264), 12.5, 4.16],
+    [made('varying.mp4', '-vf', "select='not(mod(n,3))+gt(n,48)'", '-fps_mode', 'vfr', ...h264), null, 4],
+    [made('fragments.mp4', ...h264, '-movflags', 'frag_keyframe+empty_moov'), null, null],
+    [made('film.webm', '-c:v', 'libvpx'), null, null],
+    // Sound a second longer than the picture, which waits half a second.
+    [made('longer.mp4', '-itsoffset', '0.52', '-f', 'lavfi', '-i', 'color=0x204a7a:s=64x64:r=25:d=3.48', '-f', 'lavfi', '-i', 'sine=d=5', '-map', '1:v', '-map', '2:a', '-fps_mode', 'passthrough', ...h264, '-c:a', 'aac'), 25, 4],
+    [wav, null, null],
   ];
   const url = `http://127.0.0.1:${server.address().port}/subproof/`;
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' });
@@ -157,15 +159,15 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
       assert.deepEqual(levels, [{ whole: false, seconds: 40, loud }, { whole: true, seconds: 40, loud }]);
       await page.waitForFunction(() => document.getElementById('sound-note').textContent === '');
 
-      // The frame rate, from the file's tables.
+      // The frame rate and the picture's end, from the file's tables.
       await page.evaluate(() => { const i = document.createElement('input'); i.type = 'file'; i.id = 'probe'; i.multiple = true; document.body.append(i); });
       await page.setInputFiles('#probe', rates.map(([f]) => f));
       assert.deepEqual(await page.evaluate(async () => {
-        const { frameRate } = await import('./mp4.js');
+        const { picture } = await import('./mp4.js');
         const files = [...document.getElementById('probe').files];
         document.getElementById('probe').remove();
-        return Promise.all(files.map(async f => { const r = await frameRate(f); return r && +r.toFixed(3); }));
-      }), rates.map(([, r]) => r));
+        return Promise.all(files.map(async f => { const { rate, end } = await picture(f); return [rate && +rate.toFixed(3), end && +end.toFixed(2)]; }));
+      }), rates.map(([, ...known]) => known));
 
       // The timeline: a tap a quarter from its left edge goes 5 s back at the 20 s it starts with, a drag moves through.
       await jump(9, ["<i>That's not the wind.</i>"]);
@@ -385,6 +387,24 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
       await page.click('#remove-video');
       await summary.filter({ hasText: 'No problems found' }).waitFor();
       assert.doesNotMatch(await line.textContent(), /frames per second/);
+
+      // On screen after the video's end: the picture's, 4 s, and not the sound's, 5 s. Without the video there is none.
+      await pick('end.srt', Buffer.from('1\n00:00:01,000 --> 00:00:04,000\nYes.\n\n2\n00:00:04,500 --> 00:00:05,500\nNo.\n'));
+      await line.filter({ hasText: 'end.srt' }).waitFor();
+      await by(path.join(folder, 'longer.mp4'), '25 frames per second, from the video.', '1 problem');
+      assert.deepEqual(await problems.allTextContents(), ['Not shown: the video ends before it, at 00:00:04.000']);
+      await page.click('#remove-video');
+      await summary.filter({ hasText: 'No problems found' }).waitFor();
+      await pick('late.srt', Buffer.from('1\n00:00:01,000 --> 00:00:04,400\nYes.\n'));
+      await line.filter({ hasText: 'late.srt' }).waitFor();
+      await by(path.join(folder, 'film.webm'), 'from the rules', '1 problem');   // its length is the browser's
+      await by(path.join(folder, 'longer.mp4'), '25 frames per second, from the video.', '1 problem');
+      await problems.filter({ hasText: 'Still on screen when the video ends, 0.4 s too long' }).waitFor();
+      if (shots) await page.screenshot({ path: path.join(shots, `end-${width}.png`), fullPage: true });
+      await page.click('#fix-all');
+      await summary.filter({ hasText: 'No problems found' }).waitFor();
+      assert.equal((await readFile(await (await Promise.all([page.waitForEvent('download'), page.click('#download')]))[0].path(), 'utf8')), '1\n00:00:01,000 --> 00:00:04,000\nYes.\n');
+      await page.click('#remove-video');
 
       // Too fast with no room to stay longer: how much to cut, followed as the text is shortened.
       await pick('tight.srt', Buffer.from('1\n00:00:01,000 --> 00:00:02,000\nNobody has lived here.\n\n2\n00:00:02,080 --> 00:00:04,000\nNo.\n'));

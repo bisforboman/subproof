@@ -99,3 +99,9 @@
     second video with a list of cuts loaded
   - Status: Done 2026-12-28 (`wwwroot/mp4.js`): read from an MP4's or MOV's tables when the video is added. Where they
     don't say one (WebM, an MP4 in fragments, frames that last differently long) the rules' is used, and the page says so
+
+- Subtitles after the video's end
+  - Why: with the video added, its length is known
+  - Status: Done 2026-12-29 (`ProblemKind.AfterTheEnd`), always on when there is a video. The end is the picture's, from an
+    MP4's or MOV's tables, since the sound may be longer; from others it is the browser's length of the file. The fix ends
+    the subtitle with the picture; one that starts after it has none

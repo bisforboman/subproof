@@ -36,6 +36,12 @@ public enum ProblemKind
     /// <summary>It starts just before a cut. Value: how many frames before.</summary>
     StartsBeforeCut,
 
+    /// <summary>
+    /// Still on screen after the video's end, or not on screen before it. Value: when it ends, in seconds. Limit:
+    /// when the video does.
+    /// </summary>
+    AfterTheEnd,
+
     /// <summary>Its times aren't written in the usual way (<see cref="SubtitleFile.OddTimes"/>). Neither value says anything.</summary>
     OddTimes,
 

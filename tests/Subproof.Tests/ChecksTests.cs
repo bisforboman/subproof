@@ -160,6 +160,18 @@ public class ChecksTests
         Assert.Equal(frames, problem.Value, 6);
     }
 
+    // 1 ms past it is rounding.
+    [Theory]
+    [InlineData(10000, true)]
+    [InlineData(10001, true)]
+    [InlineData(10002, false)]
+    public void Nothing_is_on_screen_after_the_end(int end, bool passes)
+    {
+        Problem[] expected = passes ? [] : [new Problem(ProblemKind.AfterTheEnd, 1, end / 1000.0, 10)];
+        Assert.Equal(expected, Checks.Run([At(0, 2000), At(8000, end)], Starting, end: 10));
+        Assert.Empty(Checks.Run([At(0, 2000), At(8000, end)], Starting));
+    }
+
     [Fact]
     public void What_is_turned_off_is_not_checked_but_impossible_times_are()
     {
