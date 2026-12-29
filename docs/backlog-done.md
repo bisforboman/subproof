@@ -88,3 +88,9 @@
   - Why: 0:0:1,000 and 00:00:60,000 left their subtitles unchecked (docs/decisions/2026-12-28-odd-times.md)
   - Status: Done 2026-12-28 (`SubtitleFile.OddTimes`, `WriteOddTimes`). The fix writes the same times the usual way;
     where nobody makes it, they stay as they are in the file
+
+- The video's frame rate without finding the cuts
+  - Why: gaps and cuts are counted in frames, and until the cuts were found the rules' 25 was used, also for a 24 frames a
+    second video with a list of cuts loaded
+  - Status: Done 2026-12-28 (`wwwroot/mp4.js`): read from an MP4's or MOV's tables when the video is added. Where they
+    don't say one (WebM, an MP4 in fragments, frames that last differently long) the rules' is used, and the page says so

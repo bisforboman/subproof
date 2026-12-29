@@ -4,6 +4,7 @@ import { example } from './example.js';
 import { decode, encode } from './encoding.js';
 import { player, withoutTags } from './player.js';
 import { findCuts, parseCuts, writeCuts } from './cuts.js';
+import { frameRate } from './mp4.js';
 import { readSound } from './sound.js';
 import { timeline } from './timeline.js';
 
@@ -54,6 +55,10 @@ const video = player({
     if (name) {
       early = false;
       line.draw();
+    } else {
+      film = null;
+      if (rate) check();   // from now on by the rules' rate
+      rate = null;
     }
     $('video-name').textContent = name ?? '';
     $('video-error').textContent = problem ?? '';
@@ -69,7 +74,7 @@ const line = timeline({
 });
 let cuts = [];      // seconds
 let early = false;  // whether they were loaded before a video that plays: they are for the one that comes
-let rate = null;    // the video's frames a second, known once its cuts are looked for
+let rate = null;    // the video's frames a second, from its tables or from the search for its cuts; undefined while they are read
 let peaks = null;   // the waveform (sound.js)
 let finding = null; // the search for the cuts going on
 let sound = null;   // the reading of the sound: an AbortController
@@ -141,7 +146,7 @@ function show() {
   $('result').hidden = false;
   $('summary').className = problems.length ? '' : 'good';
   $('summary').textContent = problems.length ? count(problems.length, 'problem') : 'No problems found';
-  $('file-line').textContent = `${file.name}, ${count(subtitles.length, 'subtitle')}. Rules: ${$('rules-name').textContent}. ${cuts.length ? `${count(cuts.length, 'cut')}. ` : ''}${rate ? `${+rate.toFixed(3)} frames per second, from the video. ` : ''}${file.note}`;
+  $('file-line').textContent = `${file.name}, ${count(subtitles.length, 'subtitle')}. Rules: ${$('rules-name').textContent}. ${cuts.length ? `${count(cuts.length, 'cut')}. ` : ''}${rate ? `${+rate.toFixed(3)} frames per second, from the video. ` : rate === null && video.name() ? `${$('frameRate').value} frames per second, from the rules: the video's isn't known until its cuts are found. ` : ''}${file.note}`;
 
   $('fix-all').hidden = !fixable;
   $('fix-all').textContent = fixable === problems.length ? `Fix all (${fixable})` : `Fix ${fixable} of ${problems.length}`;
@@ -458,8 +463,18 @@ function leaveVideo() {
 function openVideo(picked) {
   leaveVideo();
   film = picked;
+  rate = undefined;
   video.open(picked);
   listen(picked);
+  measure(picked);
+}
+
+async function measure(picked) {
+  const read = await frameRate(picked).catch(() => null);
+  if (picked !== film || rate !== undefined) return;   // another video, or the search for the cuts was first
+  rate = read;
+  line.draw();
+  await check();
 }
 
 async function listen(picked) {
