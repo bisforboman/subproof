@@ -26,6 +26,7 @@ public class FFmpegTests
     [InlineData("1\n[1] X1:10 X2:20\n  <i>One</i> {\\an8} \n")]
     [InlineData("1\n00:00:01.000-->00:00:02.000\nOne\n\n2\n100:00:00,000\t-->\t100:00:01,000\nTwo\n")]
     [InlineData("1\n[1]\nOne --> two\n12:30:15 now\n\n2\n[3]\nTwo\n")]
+    [InlineData("1\n[1]\ngo --> there\n10:30:00 is when\nOpen 10:00 -> 18:00\n\n2\n[3]\nTwo\n")]
     [InlineData("1\n[1]\nOne\fmore\u0085and\u2028more\n")]
     [InlineData("WEBVTT\n\n[1]\nOne\n\n[3]\nTwo\nlines\n")]
     [InlineData("\uFEFFWEBVTT - title\r\nKind: captions\r\n\r\nintro\r\n[1] line:0\r\nOne\r\n\r\n2\r\n[3]\r\nTwo")]
@@ -44,6 +45,9 @@ public class FFmpegTests
 
     // A blank line in a text is kept: it is one more line on screen in some players.
     [InlineData("1\n[1]\nOne\n\nmore\n\n2\n[3]\nTwo\n", "1000+1000 One\n\nmore | 3000+1000 Two", "1000+1000 One\nmore | 3000+1000 Two")]
+    [InlineData("1\n[1]\nOne\n\ngo --> there\n\n2\n[3]\nTwo\n", "1000+1000 One\n\ngo --> there | 3000+1000 Two", "1000+1000 One\ngo --> there | 3000+1000 Two")]
+    [InlineData("1\n[1]\nOne\n\n10:30:00 is when\n\n2\n[3]\nTwo\n", "1000+1000 One\n\n10:30:00 is when | 3000+1000 Two", "1000+1000 One\n10:30:00 is when | 3000+1000 Two")]
+    [InlineData("1\n[1]\nOne\n\nOpen 10:00 -> 18:00\n\n2\n[3]\nTwo\n", "1000+1000 One\n\nOpen 10:00 -> 18:00 | 3000+1000 Two", "1000+1000 One\nOpen 10:00 -> 18:00 | 3000+1000 Two")]
 
     // Spaces alone are a blank line.
     [InlineData("1\n[1]\nOne\n  \n2\n[3]\nTwo\n", "1000+1000 One | 3000+1000 Two", "1000+1000 One\n   | 3000+1000 Two")]
