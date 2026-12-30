@@ -562,11 +562,11 @@ function restyle() {
   }
   showTrack();
 }
-$('style').value = style();
-$('style').onchange = () => {
-  document.documentElement.dataset.style = $('style').value;
+document.querySelector(`#styles [value=${style()}]`).checked = true;
+$('styles').onchange = e => {
+  document.documentElement.dataset.style = e.target.value;
   try {
-    localStorage.setItem(STYLE, $('style').value);
+    localStorage.setItem(STYLE, e.target.value);
   } catch { /* not kept */ }
   restyle();
 };
