@@ -514,7 +514,7 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
       const words = want => page.waitForFunction(w => document.getElementById('words').value === w && !document.getElementById('editor').hidden, want);
       const pickFile = (name, text) => page.setInputFiles('#file', { name, mimeType: 'text/plain', buffer: Buffer.from(text) });
       // Everything that can be pressed is in the window, and nothing lies over it.
-      const reachable = async () => assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('header select, #drop label, summary, body > main button')]
+      const reachable = async () => assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('header input, #drop label, summary, body > main button')]
         .filter(e => e.checkVisibility({ visibilityProperty: true }) && !e.closest('#script, .panel'))
         .filter(e => {
           const { left, top, width, height } = e.getBoundingClientRect(), hit = document.elementFromPoint(left + width / 2, top + height / 2);
@@ -522,10 +522,10 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
         }).map(e => e.id || e.textContent)), [], where);
 
       await page.goto(url);
-      await page.selectOption('#style', style);
+      await page.check(`#styles [value=${style}]`);
       await reachable();
       await page.reload();
-      assert.equal(await page.inputValue('#style'), style, 'the style is kept');
+      assert.equal(await page.locator('#styles :checked').inputValue(), style, 'the style is kept');
       await page.click('#example');
       await place('1 / 5');
       await words('Did you bring the key?');
@@ -580,7 +580,7 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${where} scrolls sideways`);
 
       // Back to the plain one, with the same file open.
-      await page.selectOption('#style', 'plain');
+      await page.check('#styles [value=plain]');
       assert.equal(await page.textContent('#summary'), 'No problems found');
       assert.equal(await page.isVisible('#steps'), false);
       assert.equal(await page.evaluate(() => document.getElementById('video').controls), true);

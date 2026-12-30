@@ -15,7 +15,12 @@
   <header>
     <h1>Subproof</h1>
     <p>Find the subtitles that are too fast, too long or overlapping. Add the video to see them in place. <span>Your files stay on your device.</span></p>
-    <label id="style-label">Style <select id="style"><option value="plain">Plain</option><option value="cinema">Cinema</option><option value="proof">Proof</option><option value="shots">Shots</option></select></label>
+    <div id="styles" role="radiogroup" aria-label="Style">
+      <label title="Plain"><input type="radio" name="style" value="plain" aria-label="Plain"><i class="plain"></i></label>
+      <label title="Cinema"><input type="radio" name="style" value="cinema" aria-label="Cinema"><i class="cinema"></i></label>
+      <label title="Proof"><input type="radio" name="style" value="proof" aria-label="Proof"><i class="proof"></i></label>
+      <label title="Shots"><input type="radio" name="style" value="shots" aria-label="Shots"><i class="shots"></i></label>
+    </div>
   </header>
   <main>
     <div id="drop">
