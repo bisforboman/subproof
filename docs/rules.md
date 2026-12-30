@@ -1,7 +1,7 @@
 # Rules files
 
 The limits as a JSON file, to keep one for each client or share it. On the page: **Rules**, then **Load** or **Save**, or
-drop the file on the page. [An example](rules-example.json).
+drop the file on the page. [An example](rules-example.json). Where the starting values come from: [limits.md](limits.md).
 
 | Rule | Is | Starts at |
 |---|---|---|

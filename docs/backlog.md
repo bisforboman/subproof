@@ -6,17 +6,23 @@ Next is in priority order. A finished item moves to `docs/backlog-done.md`.
 
 - Find a subtitle that starts just after a cut, or ends just before one
   - Why: only subtitles that cross a cut are checked, so one 3 frames after it passes (seen 2026-12-27). The plan's
-    "beside a cut" can be read as both. Its limit comes from the guides, so after or with reading them
+    "beside a cut" can be read as both. Netflix: within half a second, start on the cut and end 2 frames before it
+    (docs/limits.md)
+  - Status: Next
+
+- Count the limit at a cut in seconds, as its source does
+  - Why: Netflix's is half a second, and exactly that is allowed; `cutFrames` is 12 at any frame rate, and 12 is reported
+    (docs/limits.md)
+  - Status: Waiting on the owner: it changes a rule in the rules file
+
+- Gaps that are neither 2 frames nor half a second
+  - Why: Netflix has gaps of 3 to 11 frames at 24 a second closed to 2 (docs/limits.md); only shorter ones are found
   - Status: Next
 
 - Find the cuts faster, and from a version of the finder that can't change under this page
   - Why: 45 minutes takes about 20 min at 640x360 and hours at 1920x1080, on one worker; shotdetector-web's own page
     splits a video across several. And its live worker's messages are its internals: page-check finds out when they
     change, but only then. Its npm package, once published, has the API for both but the splitting
-  - Status: Next
-
-- Read the style guides in full and give each limit its source
-  - Why: today's limits are second-hand, and the 12 frames beside a cut are a guess (docs/plan.md)
   - Status: Next
 
 - Step through the problems from the keyboard, and play just that subtitle
@@ -68,6 +74,11 @@ Next is in priority order. A finished item moves to `docs/backlog-done.md`.
 
 ## Waiting
 
+- Which of the page's styles to keep
+  - Why: four are there to be compared (docs/decisions/2026-12-30-styles.md); each one kept is one more to test at every
+    change
+  - Status: Waiting on the owner
+
 - Protect `main`
   - Why: changes should need a pull request and a green `build`. Settings, Rules, Rulesets, New ruleset, Import a ruleset:
     `.github/rulesets/protect-main.json`. Then General: allow auto-merge, automatically delete head branches; and
@@ -75,7 +86,8 @@ Next is in priority order. A finished item moves to `docs/backlog-done.md`.
   - Status: Waiting on the owner, who put it off on 2026-12-27 until at a computer
 
 - Swedish limits as a preset from the start, or later?
-  - Why: depends on who the first users are; needs the Swedish guidelines read
+  - Why: depends on who the first users are; Netflix's Swedish limits are read and are the
+    starting ones (docs/limits.md); Swedish broadcasters' guidelines aren't
   - Status: Waiting on the owner
 
 - Domains and trademarks for the name

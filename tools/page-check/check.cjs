@@ -10,7 +10,7 @@ const path = require('node:path');
 const { chromium } = require('playwright-core');
 
 const [root, shots] = process.argv.slice(2).map(p => path.resolve(p));
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.json': 'application/json', '.woff2': 'font/woff2' };
 
 const server = createServer(async (request, response) => {
   const name = decodeURIComponent(new URL(request.url, 'http://x').pathname).replace(/^\/subproof\//, '') || 'index.html';
@@ -523,6 +523,91 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
       await page.close();
       console.log(`${width} px, ${colorScheme}: ok`);
     }
+
+    // The other styles: the same page, with the subtitle edited on the picture and the problems gone through one by one.
+    await Promise.all(['cinema', 'proof', 'shots'].flatMap(style => [1280, 390].map(async width => {
+      const page = await browser.newPage({ viewport: { width, height: 800 } }), errors = [], where = `${style}, ${width} px`;
+      page.on('pageerror', e => errors.push(e.message));
+      page.on('response', r => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
+      page.on('request', r => { if (!r.url().startsWith(url) && !/^(data|blob):/.test(r.url())) errors.push(`left the page: ${r.url()}`); });
+      const place = text => page.locator('#place', { hasText: text }).waitFor();
+      const words = want => page.waitForFunction(w => document.getElementById('words').value === w && !document.getElementById('editor').hidden, want);
+      const pickFile = (name, text) => page.setInputFiles('#file', { name, mimeType: 'text/plain', buffer: Buffer.from(text) });
+      // Everything that can be pressed is in the window, and nothing lies over it.
+      const reachable = async () => assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('header input, #drop label, summary, body > main button')]
+        .filter(e => e.checkVisibility({ visibilityProperty: true }) && !e.closest('#script, .panel'))
+        .filter(e => {
+          const { left, top, width, height } = e.getBoundingClientRect(), hit = document.elementFromPoint(left + width / 2, top + height / 2);
+          return !(e.contains(hit) || hit?.closest('li') && hit.closest('li') === e.closest('li'));
+        }).map(e => e.id || e.textContent)), [], where);
+
+      await page.goto(url);
+      await page.check(`#styles [value=${style}]`);
+      await reachable();
+      await page.reload();
+      assert.equal(await page.locator('#styles :checked').inputValue(), style, 'the style is kept');
+      await page.click('#example');
+      await place('1 / 5');
+      await words('Did you bring the key?');
+      await reachable();
+
+      // Without a video too: by the arrow keys, round to the last one, and by the timeline.
+      await page.click('#next');
+      await words('My grandmother kept it under\nthe third step for forty years.');
+      await page.keyboard.press('ArrowLeft');
+      await page.keyboard.press('ArrowLeft');
+      await words("<i>That's not the wind.</i>");
+      await page.locator('#timeline').press('PageUp');   // half of what is seen back: another subtitle, or none there
+      await page.waitForFunction(() => document.getElementById('editor').hidden || document.getElementById('words').value !== "<i>That's not the wind.</i>");
+
+      // The problem's own button fixes it; typing on the picture changes the text.
+      await pickFile('two.srt', '1\n00:00:01,000 --> 00:00:01,400\nYes.\n\n2\n00:00:04,000 -> 00:00:06,000\nTwo\n\n3\n00:00:08,000 --> 00:00:10,000\nNo.\n');
+      await place('1 / 2');
+      if (style === 'proof') await page.click('#script .fix');
+      else await page.click('#problems .shown .fix');
+      await page.locator('#end-time', { hasText: '00:00:01.833' }).waitFor({ state: 'attached' });
+      await page.click('#next');
+      await place('1 / 1');
+      assert.equal(await page.locator(style === 'proof' ? '#script li.shown' : '#problems li.shown').isVisible(), true, `${where}: what can't be read is shown`);
+      page.once('dialog', d => d.accept());
+      await page.evaluate(() => document.getElementById('example').click());   // out of sight now
+      await place('1 / 5');
+      await page.fill('#words', 'Did you bring it?');
+      await page.waitForFunction(() => !document.getElementById('undo').disabled);
+      if (style === 'proof') await page.locator('#script .line', { hasText: 'Did you bring it?' }).waitFor();
+      await page.click('#undo');
+      await words('Did you bring the key?');
+
+      // With the video and its cuts.
+      await page.setInputFiles('#video-file', film);
+      await page.locator('#play').waitFor();
+      await pickFile('film.shotchanges', '6.4\n33.36\n');
+      await page.locator('#fix-all', { hasText: 'Fix all (7)' }).waitFor();
+      await reachable();
+      const showing = () => page.evaluate(() => document.getElementById('video').textTracks[0].mode);
+      assert.equal(await showing(), 'hidden', `${where}: the subtitle is there twice`);
+      await page.evaluate(() => { document.getElementById('video').muted = true; });
+      await page.click('#play');
+      await page.locator('#play[aria-label=Pause]').waitFor();
+      assert.equal(await showing(), 'showing');
+      await page.click('#play');
+      await page.locator('#play[aria-label=Play]').waitFor();
+      if (style === 'proof') await page.waitForFunction(() => document.querySelector('#script canvas').dataset.done);
+      if (shots) await page.screenshot({ path: path.join(shots, `${style}-${width}.png`) });
+      await page.click('#fix-all');
+      await place('✓');
+      await reachable();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${where} scrolls sideways`);
+
+      // Back to the plain one, with the same file open.
+      await page.check('#styles [value=plain]');
+      assert.equal(await page.textContent('#summary'), 'No problems found');
+      assert.equal(await page.isVisible('#steps'), false);
+      assert.equal(await page.evaluate(() => document.getElementById('video').controls), true);
+      assert.deepEqual(errors, [], where);
+      await page.close();
+      console.log(`${where}: ok`);
+    })));
   } finally {
     await browser.close();
     server.close();

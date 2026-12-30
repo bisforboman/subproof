@@ -2,7 +2,7 @@ namespace Subproof;
 
 /// <summary>
 /// What the checks hold subtitles to. A limit that is null isn't checked. As a file: docs/rules.md; where the starting
-/// values come from: docs/plan.md.
+/// values come from: docs/limits.md.
 /// </summary>
 public sealed partial record Rules
 {
@@ -31,8 +31,8 @@ public sealed partial record Rules
     public int? MinGapFrames { get; init; } = 2;
 
     /// <summary>
-    /// How near a cut, in frames, a subtitle that crosses it must end or start to be a slip rather than meant. Has no
-    /// source yet (docs/plan.md).
+    /// How near a cut, in frames, a subtitle that crosses it must end or start to be a slip rather than meant. Its
+    /// source counts in half seconds instead (docs/limits.md).
     /// </summary>
     public int? CutFrames { get; init; } = 12;
 

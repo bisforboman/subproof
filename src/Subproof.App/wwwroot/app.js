@@ -5,14 +5,17 @@ import { decode, encode } from './encoding.js';
 import { player, withoutTags } from './player.js';
 import { findCuts, parseCuts, writeCuts } from './cuts.js';
 import { picture } from './mp4.js';
+import { script } from './script.js';
 import { readSound } from './sound.js';
+import { stills } from './stills.js';
 import { timeline } from './timeline.js';
 
 const $ = id => document.getElementById(id);
 const WORDS = ['name', 'source'];
 const FIELDS = [...WORDS, 'maxCharactersPerSecond', 'maxLineLength', 'maxLines', 'minSeconds', 'maxSeconds', 'minGapFrames', 'cutFrames', 'frameRate'];
 const EXAMPLE = 'The example';
-const KEPT = 'subproof.limits';
+const KEPT = 'subproof.limits', STYLE = 'subproof.style';
+const style = () => document.documentElement.dataset.style, plain = () => style() === 'plain';
 
 // A value just past its limit must not be rounded back onto it: up when it is over, down when it is under.
 const over = (value, digits) => String(Math.ceil(value * 10 ** digits - 1e-6) / 10 ** digits);
@@ -53,28 +56,45 @@ let only = null;   // the one kind shown, or null for all
 const video = player({
   video: $('video'),
   changed(name, problem) {
-    $('player').hidden = $('tools').hidden = !name;
     if (name) {
       early = false;
       line.draw();
     } else {
       film = rate = pictureEnd = null;
+      pictures.close();
     }
     $('video-name').textContent = name ?? '';
     $('video-error').textContent = problem ?? '';
     if (result) {
       show();
       check();   // to its end, or no longer to it
-    }
+    } else arrange();
+    if (name && !plain() && selected !== null) showSubtitle(selected);
   },
+});
+const pictures = stills(() => {
+  line.draw();
+  list.draw();
 });
 const line = timeline({
   canvas: $('timeline'),
   video: $('video'),
-  data: () => ({ subtitles: result?.subtitles, bad: new Set(result?.problems.map(p => p.index)), cuts, peaks, selected, frame: frame(), gap: Number($('minGapFrames').value) * frame() }),
+  data: () => ({ style: style(), film: !!video.name(), subtitles: result?.subtitles, bad: wrong, cuts, peaks, selected, frame: frame(), gap: Number($('minGapFrames').value) * frame() }),
   select: pickSubtitle,
+  moved: () => follow(),
+  stills: pictures,
   retime: (place, times) => edit(place, times, `Subtitle ${place + 1} is now ${clock(times.start)} to ${clock(times.end)}.`),
 });
+const list = script({
+  list: $('script'),
+  item: problemItem,
+  pick(place) {
+    pickSubtitle(place);
+    showSubtitle(place);
+  },
+  picture: time => video.name() ? pictures.at(time) : null,
+});
+let wrong = new Map();   // the places with a problem, and the first one's name
 let cuts = [];      // seconds
 let early = false;  // whether they were loaded before a video that plays: they are for the one that comes
 let rate = null;    // the video's frames a second, from its tables or from the search for its cuts; undefined while they are read
@@ -95,7 +115,9 @@ const frame = () => 1 / (rate || Number($('frameRate').value) || 25);   // secon
 
 function fail(message) {
   result = null;
+  wrong = new Map();
   pickSubtitle(null);
+  arrange();
   line.draw();
   video.subtitles([]);
   $('status').textContent = message;
@@ -113,6 +135,9 @@ function element(tag, text) {
   e.textContent = text;
   return e;
 }
+
+// A new element each time, so that the styles which show it only for a moment show it again.
+const say = words => $('edit-note').replaceChildren(...words ? [element('span', words)] : []);
 
 async function check() {
   if (!file || !$('form').checkValidity()) return;
@@ -134,6 +159,7 @@ async function check() {
   if (!answer.subtitles.length) return fail(`${file.name} has no subtitles in it.`);
   $('status').textContent = '';
   result = answer;
+  wrong = new Map(result.problems.toReversed().map(p => [p.index, KINDS[kindOf(p)][0]]));
   video.subtitles(result.subtitles);
   if (only && !all().some(({ p }) => kindOf(p) === only)) only = null;
   show();
@@ -151,15 +177,17 @@ const all = () => [
 ].sort((a, b) => a.at - b.at);
 
 function show() {
+  arrange();
   line.draw();
   const { subtitles, fixes } = result, problems = all(), fixable = fixes.filter(Boolean).length;
   $('result').hidden = false;
   $('summary').className = problems.length ? '' : 'good';
   $('summary').textContent = problems.length ? count(problems.length, 'problem') : 'No problems found';
-  $('file-line').textContent = `${file.name}, ${count(subtitles.length, 'subtitle')}. Rules: ${$('rules-name').textContent}. ${cuts.length ? `${count(cuts.length, 'cut')}. ` : ''}${rate ? `${+rate.toFixed(3)} frames per second, from the video. ` : rate === null && video.name() ? `${$('frameRate').value} frames per second, from the rules: the video's isn't known until its cuts are found. ` : ''}${file.note}`;
+  $('file-line').replaceChildren(element('b', file.name), element('span', `, ${count(subtitles.length, 'subtitle')}. Rules: ${$('rules-name').textContent}. ${cuts.length ? `${count(cuts.length, 'cut')}. ` : ''}${rate ? `${+rate.toFixed(3)} frames per second, from the video. ` : rate === null && video.name() ? `${$('frameRate').value} frames per second, from the rules: the video's isn't known until its cuts are found. ` : ''}`), element(file.name === EXAMPLE ? 'span' : 'em', file.note));
 
   $('fix-all').hidden = !fixable;
   $('fix-all').textContent = fixable === problems.length ? `Fix all (${fixable})` : `Fix ${fixable} of ${problems.length}`;
+  $('fix-all').dataset.count = fixable;
   $('undo').disabled = $('editor-undo').disabled = !file.past.length;
   $('download').disabled = file.text === file.original;
   showEditor();
@@ -181,53 +209,77 @@ function show() {
     ? [chip(null, 'All'), ...Object.keys(KINDS).filter(k => totals.has(k)).map(k => chip(k, `${KINDS[k][0]} (${totals.get(k)})`))]
     : []);
 
-  $('problems').replaceChildren(...problems.filter(({ p }) => !only || kindOf(p) === only).map(({ p, fix }) => {
-    const li = document.createElement('li');
-    if (kindOf(p) === 'unreadable') {
-      li.append(element('span', `Line ${p.line}`), element('strong', KINDS.unreadable[1](p)), element('p', p.text));
-      return li;
-    }
-    const s = subtitles[p.index], when = document.createElement('button');
-    li.dataset.place = p.index;
-    li.classList.toggle('shown', p.index === selected);
-    when.type = 'button';
-    when.append(element('time', `${p.index + 1} · ${clock(s.start)}`));
-    when.setAttribute('aria-label', video.name() ? `Show subtitle ${p.index + 1} in the video, at ${clock(s.start)}` : `Edit subtitle ${p.index + 1}, at ${clock(s.start)}`);
-    when.onclick = () => {
-      pickSubtitle(p.index);
-      if (video.name()) {
-        // Shown where it is seen: an overlap where the second subtitle comes in, one hanging over a cut after the cut.
-        const from = kindOf(p) === 'overlap' ? subtitles[p.next].start : kindOf(p) === 'hangsOverCut' ? p.cut : s.start;
-        video.show({ start: from, end: kindOf(p) === 'overlap' ? Math.min(s.end, subtitles[p.next].end) : s.end });
-      }
-    };
-    li.append(when, element('strong', KINDS[kindOf(p)][1](p, fix, s)), element('p', s.text || '(no text)'));
-    if (fix) {
-      // Two are about how the file is written; the subtitle stays as it is.
-      const rewrite = {
-        oddTimes: { words: `Fix: write ${clock(s.start)} --> ${clock(s.end)}`.replaceAll('.', ','), make: (net, text) => net.WriteTimes(text, p.index) },
-        noBlankLine: { words: 'Fix: add the blank line', make: (net, text) => net.AddBlankLine(text, p.index) },
-      }[kindOf(p)];
-      const b = element('button', rewrite ? rewrite.words : fix.text !== s.text ? 'Fix: break the lines again' : fix.start !== s.start ? `Fix: start at ${clock(fix.start)}` : `Fix: end at ${clock(fix.end)}`);
-      b.type = 'button';
-      b.className = 'aside';
-      b.onclick = () => {
-        const fixed = `Subtitle ${p.index + 1} fixed.`;
-        if (!rewrite) edit(p.index, fix, fixed);
-        else if (!rearranging) change(rewrite.make, fixed);
-        $('summary').focus({ preventScroll: true });   // the button goes with its problem
-      };
-      li.append(b);
-    }
-    if (p.cut != null) {
-      const no = element('button', 'Not a cut');
-      no.type = 'button';
-      no.className = 'aside';
-      no.onclick = () => setCuts(cuts.filter(c => c !== p.cut));
-      li.append(no);
-    }
+  const items = problems.map(({ p, fix }) => ({ p, fix, kind: kindOf(p) }));
+  $('problems').replaceChildren(...items.filter(({ kind }) => !only || kind === only).map(problemItem));
+  if (style() === 'proof') list.show({ subtitles, problems: items, cuts, selected });
+  showPlace();
+}
+
+function problemItem({ p, fix }) {
+  const { subtitles } = result;
+  const li = document.createElement('li');
+  if (kindOf(p) === 'unreadable') {
+    li.dataset.line = p.line;
+    li.classList.toggle('shown', unread === p.line);
+    li.append(element('span', `Line ${p.line}`), problem(p), element('p', p.text));
     return li;
-  }));
+  }
+  const s = subtitles[p.index], when = document.createElement('button');
+  li.dataset.place = p.index;
+  li.classList.toggle('shown', p.index === selected);
+  when.type = 'button';
+  when.append(element('time', `${p.index + 1} · ${clock(s.start)}`));
+  when.setAttribute('aria-label', video.name() ? `Show subtitle ${p.index + 1} in the video, at ${clock(s.start)}` : `Edit subtitle ${p.index + 1}, at ${clock(s.start)}`);
+  when.onclick = () => {
+    pickSubtitle(p.index);
+    showSubtitle(p.index, p);
+  };
+  li.append(when, problem(p, fix), element('p', s.text || '(no text)'));
+  if (fix) {
+    // Two are about how the file is written; the subtitle stays as it is.
+    const rewrite = {
+      oddTimes: { words: `Fix: write ${clock(s.start)} --> ${clock(s.end)}`.replaceAll('.', ','), make: (net, text) => net.WriteTimes(text, p.index) },
+      noBlankLine: { words: 'Fix: add the blank line', make: (net, text) => net.AddBlankLine(text, p.index) },
+    }[kindOf(p)];
+    const b = element('button', rewrite ? rewrite.words : fix.text !== s.text ? 'Fix: break the lines again' : fix.start !== s.start ? `Fix: start at ${clock(fix.start)}` : `Fix: end at ${clock(fix.end)}`);
+    b.type = 'button';
+    b.className = 'aside fix';
+    b.title = 'Fix';
+    b.onclick = () => {
+      const fixed = `Subtitle ${p.index + 1} fixed.`;
+      if (!rewrite) edit(p.index, fix, fixed);
+      else if (!rearranging) change(rewrite.make, fixed);
+      $('summary').focus({ preventScroll: true });   // the button goes with its problem
+    };
+    li.append(b);
+  }
+  if (p.cut != null) {
+    const no = element('button', 'Not a cut');
+    no.type = 'button';
+    no.className = 'aside';
+    no.onclick = () => setCuts(cuts.filter(c => c !== p.cut));
+    li.append(no);
+  }
+  return li;
+}
+
+// What is wrong, in full, and in a word or two with its number for the styles that show it on the picture.
+function problem(p, fix) {
+  const e = element('strong', KINDS[kindOf(p)][1](p, fix, result.subtitles[p.index])), kind = kindOf(p);
+  const number = { tooFast: () => over(p.value, 1), tooShort: () => `${under(p.value, 2)} s`, tooLong: () => `${over(p.value, 1)} s`, lineTooLong: () => p.value, tooManyLines: () => p.value }[kind]?.();
+  e.dataset.short = ({ lineTooLong: 'Long line', gapTooSmall: 'Small gap' }[kind] ?? KINDS[kind][0]) + (number === undefined ? '' : ` ${number}`);
+  return e;
+}
+
+// Where a problem is seen: an overlap where the second subtitle comes in, one hanging over a cut after the cut.
+let aimed = null;   // the place last gone to, and the moment
+function showSubtitle(place, p = result.problems.find(p => p.index === place)) {
+  const { subtitles } = result, s = subtitles[place], kind = p && kindOf(p);
+  const start = kind === 'overlap' ? subtitles[p.next].start : kind === 'hangsOverCut' ? p.cut : s.start;
+  const end = kind === 'overlap' ? Math.min(s.end, subtitles[p.next].end) : s.end;
+  aimed = { place, start };
+  if (video.name()) video.show({ start, end });
+  else if (!plain()) line.seek(start + Math.max(0, Math.min(0.05, (end - start) / 2)));
 }
 
 // Editing. The file's text is what is edited, so that all that isn't changed stays as it was; changes are made one after
@@ -244,9 +296,9 @@ function change(make, what, then) {
     if (typed === undefined || last?.typed !== typed) file.past.push({ text: file.text, typed, selected });
     file.text = text;
     then?.();
-    $('edit-note').textContent = typeof what === 'string' ? what : '';
+    say(typeof what === 'string' ? what : '');
     await check();
-  }).catch(() => { $('edit-note').textContent = 'That change couldn\'t be made.'; });
+  }).catch(() => { say('That change couldn\'t be made.'); });
   return editing;
 }
 
@@ -273,7 +325,7 @@ async function rearrange(make, what) {
     await change(async (net, text) => {
       const answer = JSON.parse(await make(net, text, inForce(await readRules())));
       if (answer.error) {
-        $('edit-note').textContent = $('editor-title').textContent = answer.error;
+        say($('editor-title').textContent = answer.error);
         return text;
       }
       place = answer.place;
@@ -312,7 +364,11 @@ $('delete').onclick = async () => {
 function pickSubtitle(place) {
   if (place !== selected) keepWords();
   selected = place;
-  for (const li of $('problems').children) li.classList.toggle('shown', Number(li.dataset.place) === place);
+  unread = null;
+  if (place !== null) spot = place;
+  for (const li of $('problems').children) li.classList.toggle('shown', place !== null && Number(li.dataset.place) === place);
+  if (style() === 'proof') list.select(place, true);
+  showPlace();
   showEditor();
   line.draw();
 }
@@ -320,6 +376,7 @@ function pickSubtitle(place) {
 function showEditor() {
   const s = result?.subtitles[selected];
   $('editor').hidden = !s;
+  showTrack();
   if (!s) return;
   $('editor-title').textContent = `Subtitle ${selected + 1}`;
   $('start-time').textContent = clock(s.start);
@@ -377,7 +434,7 @@ $('fix-all').onclick = async () => {
   await change(async (net, text) => net.FixAll(text, inForce(await readRules()), cuts, ending()));
   if (!result) return;
   const left = all().length;
-  $('edit-note').textContent = `${count(before - left, 'problem')} fixed.${left ? ` ${left} left for you to decide.` : ''}`;
+  say(`${count(before - left, 'problem')} fixed.${left ? ` ${left} left for you to decide.` : ''}`);
   $('summary').focus({ preventScroll: true });
 };
 $('undo').onclick = $('editor-undo').onclick = async () => {
@@ -387,7 +444,7 @@ $('undo').onclick = $('editor-undo').onclick = async () => {
   const last = file.past.pop();
   file.text = last.text;
   if (selected !== null) selected = last.selected;
-  $('edit-note').textContent = 'Undone.';
+  say('Undone.');
   $('words').blur();
   await check();
 };
@@ -398,7 +455,7 @@ $('download').onclick = async () => {
   const [, name, type = '.srt'] = file.name === EXAMPLE ? ['', 'example'] : file.name.match(/^(.*?)(\.srt|\.vtt)?$/i);
   download(bytes, `${name}.fixed${type}`, isVtt(file.text) ? 'text/vtt' : 'application/x-subrip');
   file.saved = file.text;
-  if (missing.length) $('edit-note').textContent = `Downloaded as UTF-8, since ${file.encoding.name} doesn't have ${missing.join(' ')}`;
+  if (missing.length) say(`Downloaded as UTF-8, since ${file.encoding.name} doesn't have ${missing.join(' ')}`);
 };
 
 const unsaved = () => file && file.text !== file.saved;
@@ -411,10 +468,117 @@ async function replaceFile(next) {
   if (unsaved() && !confirm(`Your changes to ${file.name} aren't downloaded. Open ${next.name} without them?`)) return;
   file = { original: next.text, ...next, saved: next.text, past: [] };
   only = null;
-  $('edit-note').textContent = '';
+  say('');
   pickSubtitle(null);
+  spot = -1;
   await check();
+  if (!plain() && result && selected === null) step(1);
 }
+
+// The styles other than the plain one: the subtitle at the moment shown is the one edited, on the picture, and the
+// problems are gone through one at a time.
+let spot = -1;        // where in the file the last one gone to is: a place, or between two for what couldn't be read
+let unread = null;    // the line of the one shown that couldn't be read
+
+function arrange() {
+  const name = video.name(), open = !!(name || result);
+  document.body.classList.toggle('open', open);
+  document.body.classList.toggle('film', !!name);
+  $('player').hidden = plain() ? !name : !open;
+  $('video').hidden = $('tools').hidden = $('play').hidden = !name;
+  $('video').controls = plain();
+}
+
+// The browser's own subtitles, or the editor's on the picture in their place.
+function showTrack() {
+  $('video').textTracks[0].mode = !plain() && $('video').paused && !$('editor').hidden ? 'hidden' : 'showing';
+}
+
+const spots = () => result ? [...new Set(all().map(({ at }) => at))] : [];
+
+function showPlace() {
+  const at = spots(), i = at.indexOf(spot);
+  $('place').textContent = !result ? '' : !at.length ? '✓' : i < 0 ? at.length : `${i + 1} / ${at.length}`;
+  $('previous').disabled = $('next').disabled = !at.length;
+}
+
+function step(by) {
+  const at = spots();
+  if (!at.length) return;
+  $('video').pause();
+  const to = by > 0 ? at.find(a => a > spot) ?? at[0] : at.findLast(a => a < spot) ?? at.at(-1);
+  if (Number.isInteger(to)) {
+    pickSubtitle(to);
+    showSubtitle(to);
+    return;
+  }
+  pickSubtitle(null);
+  spot = to;
+  unread = all().find(a => a.at === to).p.line;
+  for (const li of document.querySelectorAll('li[data-line]')) {
+    li.classList.toggle('shown', Number(li.dataset.line) === unread);
+    if (style() === 'proof' && li.classList.contains('shown')) li.scrollIntoView({ block: 'nearest' });
+  }
+  showPlace();
+}
+
+function follow() {
+  if (plain() || !result || rearranging || !$('video').paused) return;
+  const time = line.now(), here = s => s && s.start - 0.02 <= time && time < s.end + 0.02;
+  if (here(result.subtitles[selected]) || aimed && aimed.place === selected && Math.abs(aimed.start - time) < 0.1) return;
+  const place = result.subtitles.findLastIndex(s => s.start <= time && time < s.end);
+  if (place >= 0 || selected !== null) pickSubtitle(place < 0 ? null : place);
+}
+$('video').addEventListener('seeked', follow);
+for (const event of ['play', 'pause']) {
+  $('video').addEventListener(event, () => {
+    const playing = !$('video').paused;
+    if (playing) keepWords();
+    document.body.classList.toggle('playing', playing);
+    $('play').title = playing ? 'Pause' : 'Play';
+    $('play').setAttribute('aria-label', $('play').title);
+    follow();
+    showTrack();
+  });
+}
+const playOrPause = () => $('video').paused ? $('video').play().catch(() => {}) : $('video').pause();
+$('play').onclick = playOrPause;
+$('previous').onclick = () => step(-1);
+$('next').onclick = () => step(1);
+addEventListener('keydown', e => {
+  if (plain() || !result || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select, canvas, summary')) return;
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') step(e.key === 'ArrowRight' ? 1 : -1);
+  else if (e.key === ' ' && !e.target.closest('button, a') && video.name()) playOrPause();
+  else return;
+  e.preventDefault();
+});
+
+// The problem is shown above the text, however many lines that has.
+new ResizeObserver(() => document.documentElement.style.setProperty('--words', `${$('words').offsetHeight}px`)).observe($('words'));
+addEventListener('click', e => { if (!plain() && !$('rules').contains(e.target)) $('rules').open = false; });
+
+function restyle() {
+  only = null;
+  list.clear();
+  $('rules').open = false;
+  arrange();
+  line.restyle();
+  if (result) show();
+  if (!plain() && result && selected === null) {
+    follow();
+    if (selected === null) step(1);
+  }
+  showTrack();
+}
+document.querySelector(`#styles [value=${style()}]`).checked = true;
+$('styles').onchange = e => {
+  document.documentElement.dataset.style = e.target.value;
+  try {
+    localStorage.setItem(STYLE, e.target.value);
+  } catch { /* not kept */ }
+  restyle();
+};
+restyle();
 
 const isVtt = text => /^WEBVTT(?:[ \t\r\n]|$)/.test(text);
 
@@ -479,6 +643,7 @@ function openVideo(picked) {
   film = picked;
   rate = undefined;
   video.open(picked);
+  pictures.open(picked);
   listen(picked);
   measure(picked);
 }

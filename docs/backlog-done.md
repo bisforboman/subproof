@@ -110,3 +110,8 @@
   - Why: after a blank line "go --> there" and "10:30:00 is when" were listed as unreadable, and without one before it
     "00:00:03,000 -> 00:00:04,000" was taken for the text of the subtitle before, with nothing said
   - Status: Done 2026-12-29 (`SubRip.LikeTimes`): the same rule with and without the blank line
+
+- Read the style guides in full and give each limit its source
+  - Why: the limits were second-hand, and the 12 frames beside a cut were a guess
+  - Status: Done 2026-12-29 (docs/limits.md, linked from the page). All the starting limits are in Netflix's guides, but the
+    one at a cut is half a second there. What else the guides say about cuts and gaps is in the backlog
