@@ -10,6 +10,20 @@ public class RulesTests
     [Fact]
     public void Null_turns_a_check_off() => Assert.Equal(new Rules { MaxSeconds = null }, Rules.Parse("{ \"maxSeconds\": null }"));
 
+    [Theory]
+    [InlineData("{ \"cutSeconds\": 0.4 }", 0.4, null)]
+    [InlineData("{ \"cutFrames\": 12 }", null, 12)]
+    [InlineData("{ \"cutFrames\": null }", null, null)]
+    [InlineData("{ \"cutSeconds\": null }", null, null)]
+    [InlineData("{ \"cutFrames\": null, \"cutSeconds\": 0.4 }", 0.4, null)]
+    [InlineData("{ \"cutSeconds\": null, \"cutFrames\": 12 }", null, 12)]
+    public void The_limit_at_a_cut_is_in_seconds_or_in_frames(string json, double? seconds, int? frames)
+    {
+        var rules = Rules.Parse(json);
+        Assert.Equal((seconds, frames), (rules.CutSeconds, rules.CutFrames));
+        Assert.Equal(rules, Rules.Parse(rules.ToJson()));
+    }
+
     [Fact]
     public void What_is_written_reads_back_the_same()
     {
@@ -39,6 +53,8 @@ public class RulesTests
     [InlineData("{ \"maxCharactersPerSecond\": 0 }", "\"maxCharactersPerSecond\" must be a number above 0")]
     [InlineData("{ \"frameRate\": null }", "\"frameRate\" can't be null")]
     [InlineData("{ \"name\": 5 }", "\"name\" must be text")]
+    [InlineData("{ \"cutSeconds\": 0.5, \"cutFrames\": 12 }", "only one of them")]
+    [InlineData("{ \"cutSeconds\": 0 }", "\"cutSeconds\" must be a number above 0")]
     [InlineData("{ \"minSeconds\": 8 }", "\"minSeconds\" is more than \"maxSeconds\"")]
     public void Says_what_is_wrong(string json, string message) =>
         Assert.Contains(message, Assert.Throws<FormatException>(() => Rules.Parse(json)).Message, StringComparison.Ordinal);

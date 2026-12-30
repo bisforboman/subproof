@@ -27,6 +27,28 @@ public class FixesTests
     public void One_starting_before_a_cut_starts_on_it() => Assert.Equal(At(3000, 5000), Fix([3], At(2800, 5000)));
 
     [Fact]
+    public void One_starting_after_a_cut_starts_on_it()
+    {
+        Assert.Equal(At(3000, 5000), Fix([3], At(3200, 5000)));
+        Assert.Null(Fix([3], At(1000, 2990), At(3200, 5000)));   // no gap to the one before
+    }
+
+    [Fact]
+    public void One_ending_before_a_cut_goes_on_to_the_gap_before_it() => Assert.Equal(At(1000, 2920), Fix([3], At(1000, 2700)));
+
+    // The second moves to the cut, which makes room for the first to follow.
+    [Fact]
+    public void Two_beside_a_cut_are_both_mended() =>
+        Assert.Equal([At(1000, 2920), At(3000, 5000)], Fixes.All([At(1000, 2600), At(2800, 5000)], Starting, [3]));
+
+    [Fact]
+    public void One_too_short_goes_on_to_a_cut_close_by()
+    {
+        Assert.Equal(At(1000, 1920), Fix([2], At(1000, 1400)));
+        Assert.Equal(At(1000, 1834), Fix([2.4], At(1000, 1400)));
+    }
+
+    [Fact]
     public void An_overlap_or_a_small_gap_ends_the_first_one_earlier()
     {
         Assert.Equal(At(1000, 2920), Fix([], At(1000, 3400), At(3000, 5000)));
@@ -63,7 +85,7 @@ public class FixesTests
     {
         Assert.Null(Fix([1.5], At(1000, 1980)));                    // too short before the cut
         Assert.Null(Fix([3], At(1000, 3200, Letters(36))));         // too fast before the cut
-        Assert.Null(Fix([1.7], At(1000, 1500)));                    // would hang over the cut
+        Assert.Null(Fix([1.7], At(1000, 1650)));                    // would hang over the cut
     }
 
     [Fact]

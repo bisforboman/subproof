@@ -34,13 +34,19 @@ public sealed partial record Rules
             var rules = new Rules();
             foreach (var property in document.RootElement.EnumerateObject())
                 rules = rules.With(property.Name, property.Value);
+
+            // A file that has the one says how the limit is counted, also when it turns it off.
+            if (document.RootElement.TryGetProperty("cutFrames", out _) && !document.RootElement.TryGetProperty("cutSeconds", out _))
+                rules = rules with { CutSeconds = null };
+            if (rules.CutFrames is not null && rules.CutSeconds is not null)
+                throw new FormatException("\"cutSeconds\" and \"cutFrames\" are the same limit: only one of them can be set.");
             if (rules.MinSeconds > rules.MaxSeconds)
                 throw new FormatException("\"minSeconds\" is more than \"maxSeconds\".");
             return rules;
         }
     }
 
-    /// <summary>The rules as a file's text, every rule written out.</summary>
+    /// <summary>The rules as a file's text, every rule written out; the limit at a cut the way it is counted.</summary>
     public string ToJson()
     {
         var buffer = new ArrayBufferWriter<byte>();
@@ -59,7 +65,10 @@ public sealed partial record Rules
             Write("minSeconds", MinSeconds);
             Write("maxSeconds", MaxSeconds);
             Write("minGapFrames", MinGapFrames);
-            Write("cutFrames", CutFrames);
+            if (CutFrames is not null)
+                Write("cutFrames", CutFrames);
+            else
+                Write("cutSeconds", CutSeconds);
             Write("frameRate", FrameRate);
             writer.WriteEndObject();
 
@@ -85,9 +94,10 @@ public sealed partial record Rules
         "minSeconds" => this with { MinSeconds = AboveZero(name, value) },
         "maxSeconds" => this with { MaxSeconds = AboveZero(name, value) },
         "minGapFrames" => this with { MinGapFrames = Whole(name, value, 0) },
+        "cutSeconds" => this with { CutSeconds = AboveZero(name, value) },
         "cutFrames" => this with { CutFrames = Whole(name, value, 1) },
         "frameRate" => this with { FrameRate = AboveZero(name, value) ?? throw new FormatException("\"frameRate\" can't be null: gaps are counted in frames.") },
-        _ => throw new FormatException($"\"{name}\" isn't a rule. The rules are name, source, maxCharactersPerSecond, maxLineLength, maxLines, minSeconds, maxSeconds, minGapFrames, cutFrames and frameRate."),
+        _ => throw new FormatException($"\"{name}\" isn't a rule. The rules are name, source, maxCharactersPerSecond, maxLineLength, maxLines, minSeconds, maxSeconds, minGapFrames, cutSeconds, cutFrames and frameRate."),
     };
 
     private static string? Words(string name, JsonElement value) => value.ValueKind switch

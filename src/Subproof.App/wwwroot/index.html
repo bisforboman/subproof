@@ -52,7 +52,10 @@
         <label>Seconds on screen, at least <input type="number" id="minSeconds" min="0.001" step="any" value="0.833"></label>
         <label>Seconds on screen, at most <input type="number" id="maxSeconds" min="0.001" step="any" value="7"></label>
         <label>Frames between subtitles, at least <input type="number" id="minGapFrames" min="0" step="1" value="2"></label>
-        <label>Frames past a cut that are a slip, up to <input type="number" id="cutFrames" min="1" step="1" value="12"></label>
+        <div class="either">
+          <label>From a cut, at least <input type="number" id="cutLimit" min="0.001" step="any" value="0.5"></label>
+          <select id="cutUnit" aria-label="Counted in"><option value="seconds" selected>seconds</option><option value="frames">frames</option></select>
+        </div>
         <label>Frames per second in the video <input type="number" id="frameRate" min="0.1" step="any" value="25" required></label>
         <button type="reset" class="quiet">Back to the starting rules</button>
       </form>

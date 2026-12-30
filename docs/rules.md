@@ -13,11 +13,14 @@ drop the file on the page. [An example](rules-example.json). Where the starting 
 | `minSeconds` | Shortest time on screen | 5/6 |
 | `maxSeconds` | Longest time on screen | 7 |
 | `minGapFrames` | Frames between two subtitles | 2 |
-| `cutFrames` | How near a cut a subtitle that crosses it is a slip, in frames | 12 |
+| `cutSeconds` | How near a cut a subtitle may start or end, in seconds, unless it starts on the cut or ends `minGapFrames` or less before it | 0.5 |
+| `cutFrames` | The same in frames, for a guide that counts in them: instead of `cutSeconds`, not with it | |
 | `frameRate` | The video's frames per second, for counting gaps and cuts. The video's own is used instead where it is known: from an MP4 or MOV at once, from others once their cuts are found | 25 |
 
 - A rule left out keeps its starting value.
 - `null` turns a check off. `frameRate` can't be null.
+- Exactly at a limit is allowed.
+- A file with only `cutFrames` is counted in frames, so `"cutFrames": null` turns the checks at a cut off, too.
 - A name that isn't in the table is refused, so a misspelt rule doesn't go unnoticed.
 - `//` comments are allowed.
 - Always reported: overlaps, subtitles that end before they start, with the video added those on screen after its end,

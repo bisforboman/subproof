@@ -43,7 +43,8 @@ body.dragging #drop, #drop:has(input:focus-visible) { border-color: var(--accent
 summary { padding: .5rem 0; font-weight: 600; cursor: pointer; }
 form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .75rem 1.25rem; align-items: end; }
 form label { display: grid; gap: .25rem; font-size: .9rem; }
-input[type=number], input[type=text] {
+.either { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: end; }
+input[type=number], input[type=text], select {
   width: 100%; min-height: 2.75rem; padding: .3rem .6rem; border: 1px solid var(--line); border-radius: .375rem;
   background: var(--panel); color: inherit; font: inherit; font-size: 1rem;
 }

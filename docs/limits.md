@@ -18,7 +18,7 @@ Read in full on 2026-12-29, with the date each guide was last changed:
 | `minSeconds` | 5/6 | General, section 1; Templates, section 12. Timing, section 3, says "20 frames (or 4/5 sec)": 20 frames are 5/6 s at 24 a second and 4/5 s at 25 |
 | `maxSeconds` | 7 | General, section 1; Templates, section 12 |
 | `minGapFrames` | 2 | Timing, section 5: at any frame rate |
-| `cutFrames` | 12 | Timing, section 4, but not quite as it says: see below |
+| `cutSeconds` | 0.5 | Timing, section 4: see below |
 | `frameRate` | 25 | None: used only where the video's own isn't known |
 
 None of the guides says whether spaces count as characters. Subproof counts them.
@@ -36,7 +36,7 @@ In characters per second, at most:
 
 ## At a cut
 
-The guide counts in half seconds: 12 frames at 24 a second, 15 at 30, 30 at 60. The first two are checked, the rest not:
+The guide counts in half seconds: 12 frames at 24 a second, 15 at 30, 30 at 60. The first four are checked, the last not:
 
 1. A subtitle that crosses a cut starts at least half a second before it, or else on it.
 2. It ends at least half a second after the cut, or else 2 frames before it. This is said as advice ("may"), if the
@@ -45,6 +45,5 @@ The guide counts in half seconds: 12 frames at 24 a second, 15 at 30, 30 at 60. 
 4. A subtitle that would end within half a second before a cut goes on until 2 frames before it.
 5. Two subtitles are 2 frames apart, or half a second or more: never 3 to 11 frames at 24 a second.
 
-Where `cutFrames` differs from 1 and 2: it is a number of frames, the same at every frame rate, and 12 frames is still a
-problem. So at 24 a second exactly half a second is reported, which the guide allows, and at 30 a second 13 and 14
-frames pass, which it doesn't.
+The checks know the times, not the speech: a subtitle that starts within half a second after a cut is reported even where
+its speech starts later. One that ends on the cut, or 1 frame before it, isn't reported, though the guide has 2 frames.

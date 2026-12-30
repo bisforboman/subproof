@@ -17,7 +17,7 @@ public static partial class Edits
     {
         ArgumentNullException.ThrowIfNull(subtitles);
         ArgumentNullException.ThrowIfNull(rules);
-        double gap = Gap(rules), start = Math.Max(0, at);
+        double gap = rules.Gap, start = Math.Max(0, at);
         foreach (var s in subtitles.OrderBy(s => s.Start))
         {
             if (s.Start.TotalSeconds <= start)
@@ -65,10 +65,10 @@ public static partial class Edits
 
         double start = subtitle.Start.TotalSeconds, end = subtitle.End.TotalSeconds, least = rules.MinSeconds ?? LeastSeconds;
         double when = at is double a && a - start >= least && end - a >= least ? a : start + ((end - start) * share);
-        double near = (rules.CutFrames ?? 0) / rules.FrameRate;
+        double near = rules.CutLimit ?? 0;
         when = cuts.Where(cut => cut > start && cut < end && Math.Abs(cut - when) <= near).DefaultIfEmpty(when).MinBy(cut => Math.Abs(cut - when));
         var (one, two) = Part(text[..from].TrimEnd(), text[to..]);
-        var first = new Subtitle(subtitle.Start, Ms(when - Gap(rules)), one);
+        var first = new Subtitle(subtitle.Start, Ms(when - rules.Gap), one);
         var second = new Subtitle(Ms(when), subtitle.End, two);
         return first.End > first.Start && second.End > second.Start ? (first, second) : null;
     }
@@ -106,8 +106,6 @@ public static partial class Edits
     }
 
     private static int Letters(string text) => Checks.LineLengths(text).Sum();
-
-    private static double Gap(Rules rules) => (rules.MinGapFrames ?? 0) / rules.FrameRate;
 
     private static TimeSpan Ms(double seconds) => TimeSpan.FromMilliseconds(Math.Round(seconds * 1000));
 

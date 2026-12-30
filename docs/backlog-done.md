@@ -106,6 +106,15 @@
     MP4's or MOV's tables, since the sound may be longer; from others it is the browser's length of the file. The fix ends
     the subtitle with the picture; one that starts after it has none
 
+- Find a subtitle that starts just after a cut, or ends just before one
+  - Why: only subtitles that cross a cut were checked, so one 3 frames after it passed (seen 2026-12-27)
+  - Status: Done 2026-12-30 (`ProblemKind.StartsAfterCut`, `EndsBeforeCut`), under the same limit. The fix starts it on the
+    cut, or ends it the gap before. Only the nearest cut counts
+
+- Count the limit at a cut in seconds, as its source does
+  - Why: Netflix's is half a second, and exactly that is allowed; `cutFrames` was 12 at any frame rate, and 12 was reported
+  - Status: Done 2026-12-30 (docs/decisions/2026-12-30-limit-at-a-cut.md): `Rules.CutSeconds`, or `CutFrames` instead
+
 - Tell times that can't be read from text with an arrow or a clock in it
   - Why: after a blank line "go --> there" and "10:30:00 is when" were listed as unreadable, and without one before it
     "00:00:03,000 -> 00:00:04,000" was taken for the text of the subtitle before, with nothing said
