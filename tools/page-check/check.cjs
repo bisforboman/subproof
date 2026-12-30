@@ -599,6 +599,16 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
       await reachable();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${where} scrolls sideways`);
 
+      // On screen after the video's end: said here too, marked in Proof's text, and fixed.
+      await page.setInputFiles('#video-file', path.join(folder, 'longer.mp4'));
+      page.once('dialog', d => d.accept());
+      await pickFile('late.srt', '1\n00:00:01,000 --> 00:00:04,400\nYes, now.\n');
+      await place('1 / 1');
+      await page.locator(style === 'proof' ? '#script .notes strong' : '#problems .shown strong', { hasText: 'Still on screen when the video ends, 0.4 s too long' }).waitFor({ state: 'attached' });
+      if (style === 'proof') assert.deepEqual(await page.locator('#script mark').allTextContents(), ['now.']);
+      await page.click(style === 'proof' ? '#script .fix' : '#problems .shown .fix');
+      await place('✓');
+
       // Back to the plain one, with the same file open.
       await page.check('#styles [value=plain]');
       assert.equal(await page.textContent('#summary'), 'No problems found');

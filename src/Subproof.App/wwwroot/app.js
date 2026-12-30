@@ -103,6 +103,7 @@ let peaks = null;   // the waveform (sound.js)
 let finding = null; // the search for the cuts going on
 let sound = null;   // the reading of the sound: an AbortController
 let film = null;    // the video's file
+let fresh = false;  // whether nothing is gone to yet in the file opened: its first problem is, by whichever check finds one
 let turn = 0;      // the newest check: an older one that finishes later is dropped
 
 // When the video ends, in seconds, or -1. The browser's length is the sound's where that is longer than the picture.
@@ -163,6 +164,7 @@ async function check() {
   video.subtitles(result.subtitles);
   if (only && !all().some(({ p }) => kindOf(p) === only)) only = null;
   show();
+  if (fresh && !plain() && selected === null && $('video').paused) step(1);
 }
 
 // The video's own frame rate, once known, rather than the one in the rules.
@@ -365,7 +367,10 @@ function pickSubtitle(place) {
   if (place !== selected) keepWords();
   selected = place;
   unread = null;
-  if (place !== null) spot = place;
+  if (place !== null) {
+    spot = place;
+    fresh = false;
+  }
   for (const li of $('problems').children) li.classList.toggle('shown', place !== null && Number(li.dataset.place) === place);
   if (style() === 'proof') list.select(place, true);
   showPlace();
@@ -471,8 +476,8 @@ async function replaceFile(next) {
   say('');
   pickSubtitle(null);
   spot = -1;
+  fresh = true;
   await check();
-  if (!plain() && result && selected === null) step(1);
 }
 
 // The styles other than the plain one: the subtitle at the moment shown is the one edited, on the picture, and the
@@ -505,6 +510,7 @@ function showPlace() {
 function step(by) {
   const at = spots();
   if (!at.length) return;
+  fresh = false;
   $('video').pause();
   const to = by > 0 ? at.find(a => a > spot) ?? at[0] : at.findLast(a => a < spot) ?? at.at(-1);
   if (Number.isInteger(to)) {
