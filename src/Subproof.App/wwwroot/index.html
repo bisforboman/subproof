@@ -1,32 +1,36 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-style="plain">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Subproof: check subtitles in the browser</title>
   <meta name="description" content="Finds subtitles that are too fast, too long or overlapping in an SRT or WebVTT file. The file never leaves your device.">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <script src="style.js"></script>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="styles.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
   <header>
     <h1>Subproof</h1>
-    <p>Find the subtitles that are too fast, too long or overlapping. Add the video to see them in place. Your files stay on your device.</p>
+    <p>Find the subtitles that are too fast, too long or overlapping. Add the video to see them in place. <span>Your files stay on your device.</span></p>
+    <label id="style-label">Style <select id="style"><option value="plain">Plain</option><option value="cinema">Cinema</option><option value="proof">Proof</option><option value="shots">Shots</option></select></label>
   </header>
   <main>
     <div id="drop">
       <input type="file" id="file" accept=".srt,.vtt,text/vtt,.json,.shotchanges,application/x-subrip">
-      <label for="file"><strong>Choose an SRT or WebVTT file</strong><span>or drop it anywhere on the page, with its video if you like</span></label>
+      <label for="file" title="Open"><strong>Choose an SRT or WebVTT file</strong><span>or drop it anywhere on the page, with its video if you like</span></label>
       <div class="buttons">
-        <button type="button" id="add-video" class="quiet">Add the video</button>
+        <button type="button" id="add-video" class="quiet" title="Add the video">Add the video</button>
         <button type="button" id="example" class="quiet">Try an example</button>
       </div>
       <input type="file" id="video-file" accept="video/*,audio/*,.mkv" aria-label="Video" hidden>
     </div>
 
     <details id="rules">
-      <summary>Rules: <span id="rules-name"></span></summary>
+      <summary title="Rules">Rules: <span id="rules-name"></span></summary>
+      <div class="panel">
       <p class="note">The starting numbers are Netflix's, not a standard: use your client's. <a href="https://github.com/bisforboman/subproof/blob/main/docs/limits.md">Where each one comes from</a>. Leave a field empty to turn that check off.</p>
       <div class="buttons">
         <button type="button" id="load" class="quiet">Load a rules file</button>
@@ -48,6 +52,7 @@
         <button type="reset" class="quiet">Back to the starting rules</button>
       </form>
       <p class="note"><a href="https://github.com/bisforboman/subproof/blob/main/docs/rules.md">What a rules file looks like</a></p>
+      </div>
     </details>
 
     <p id="status" role="status"></p>
@@ -56,26 +61,33 @@
       <video id="video" controls playsinline preload="auto"></video>
       <canvas id="timeline" tabindex="0" role="slider" aria-label="Timeline" aria-valuemin="0"></canvas>
     </section>
+    <div id="steps">
+      <button type="button" id="previous" aria-label="Previous problem" title="Previous problem"></button>
+      <button type="button" id="play" aria-label="Play" title="Play"></button>
+      <button type="button" id="next" aria-label="Next problem" title="Next problem"></button>
+      <output id="place"></output>
+    </div>
+    <div id="script" role="group" aria-label="Subtitles"></div>
     <div id="tools" hidden>
       <div class="buttons">
-        <button type="button" id="closer" class="quiet" aria-label="Zoom in on the timeline">+</button>
-        <button type="button" id="wider" class="quiet" aria-label="Zoom out on the timeline">−</button>
-        <button type="button" id="add-here" class="quiet">Add a subtitle here</button>
+        <button type="button" id="closer" class="quiet" title="Zoom in" aria-label="Zoom in on the timeline">+</button>
+        <button type="button" id="wider" class="quiet" title="Zoom out" aria-label="Zoom out on the timeline">−</button>
+        <button type="button" id="add-here" class="quiet" title="Add a subtitle here">Add a subtitle here</button>
         <button type="button" id="find-cuts">Find the cuts</button>
         <button type="button" id="stop-cuts" class="quiet" hidden>Stop</button>
-        <button type="button" id="save-cuts" class="quiet" hidden>Save the cuts</button>
+        <button type="button" id="save-cuts" class="quiet" title="Save the cuts" hidden>Save the cuts</button>
       </div>
       <p id="cuts-note" class="note" role="status"></p>
       <p id="sound-note" class="note"></p>
-      <p class="note"><span id="video-name"></span> <button type="button" id="remove-video" class="link">Remove</button></p>
+      <p class="note"><span id="video-name"></span> <button type="button" id="remove-video" class="link" title="Remove the video">Remove</button></p>
     </div>
     <section id="result" hidden>
       <h2 id="summary" tabindex="-1"></h2>
       <p id="file-line" class="note"></p>
       <div class="buttons">
         <button type="button" id="fix-all">Fix all</button>
-        <button type="button" id="undo" class="quiet" disabled>Undo</button>
-        <button type="button" id="download" class="quiet" disabled>Download</button>
+        <button type="button" id="undo" class="quiet" title="Undo" disabled>Undo</button>
+        <button type="button" id="download" class="quiet" title="Download" disabled>Download</button>
       </div>
       <p id="edit-note" class="note" role="status"></p>
       <div id="kinds" role="group" aria-label="Show only"></div>
@@ -94,10 +106,10 @@
           <button type="button" class="quiet" data-edge="end" data-frames="1" aria-label="End one frame later">+</button></span>
       </div>
       <div class="whole">
-        <button type="button" id="split" class="quiet">Split</button>
-        <button type="button" id="merge" class="quiet">Merge with next</button>
-        <button type="button" id="add-after" class="quiet">Add after</button>
-        <button type="button" id="delete" class="quiet">Delete</button>
+        <button type="button" id="split" class="quiet" title="Split">Split</button>
+        <button type="button" id="merge" class="quiet" title="Merge with next">Merge with next</button>
+        <button type="button" id="add-after" class="quiet" title="Add after">Add after</button>
+        <button type="button" id="delete" class="quiet" title="Delete">Delete</button>
       </div>
     </section>
   </main>

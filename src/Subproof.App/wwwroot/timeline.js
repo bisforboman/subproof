@@ -1,6 +1,7 @@
 // The timeline under the video: the subtitles, the sound and the cuts around the moment shown, which stays in the
 // middle. Dragging moves through the film, a tap goes to that moment and selects the subtitle there, whose edges can
 // then be dragged.
+import { cards, shotAt, strip, tint } from './looks.js';
 import { RATE } from './sound.js';
 
 const SPANS = [5, 10, 20, 40, 90, 240, 600, 1800, 7200];
@@ -8,25 +9,32 @@ const SNAP = 8, GRIP = { mouse: 7, other: 16 };   // pixels
 const TOP = 16, BARS = 26;   // the times' row and the subtitles' row, in pixels
 
 /**
- * `data()` gives { subtitles, bad (a Set of places with problems), cuts, peaks, selected (a place), frame, gap (seconds,
+ * `data()` gives { style, film (whether there is a video), subtitles, bad (a Map from each place with a problem to that
+ * problem's name), cuts, peaks, selected (a place), frame, gap (seconds,
  * the shortest a subtitle can be and the space between two) }. `select(place or null)` and `retime(place, { start, end })`
- * are called for what is done here.
+ * are called for what is done here, `moved()` when a moment is gone to with no video to say so. `stills`: stills.js.
  */
-export function timeline({ canvas, video, data, select, retime }) {
+export function timeline({ canvas, video, data, select, retime, moved, stills }) {
   const context = canvas.getContext('2d'), probe = document.createElement('i');
   probe.hidden = true;
   canvas.after(probe);
+  let still = 0;   // the moment shown when there is no video
   let span = 20, colours = null, waiting = false, wanted = null, loudest = 1, measured = null;
 
   const colour = name => {
     probe.style.color = `var(--${name})`;
     return getComputedStyle(probe).color;
   };
-  const length = () => Number.isFinite(video.duration) ? video.duration : 0;
-  const now = () => wanted ?? video.currentTime;
+  const length = () => Number.isFinite(video.duration) ? video.duration : data().film ? 0 : (data().subtitles ?? []).reduce((last, s) => Math.max(last, s.end), 0) + 1;
+  const now = () => data().film ? wanted ?? video.currentTime : still;
   let edge = null;   // the edge being dragged: { place, side, from, x, middle, start, end, moved }
 
   function seek(time) {
+    if (!data().film) {
+      still = Math.max(0, Math.min(length(), time));
+      draw();
+      return moved();
+    }
     wanted = Math.max(0, Math.min(length(), time));
     // One seek at a time: the newest place asked for is gone to when the one before it is reached.
     if (!video.seeking) video.currentTime = wanted;
@@ -56,14 +64,33 @@ export function timeline({ canvas, video, data, select, retime }) {
       canvas.height = Math.round(height * scale);
     }
     colours ??= Object.fromEntries(['fg', 'muted', 'line', 'panel', 'accent', 'bad', 'cue', 'bad-cue', 'cut', 'bg'].map(n => [n, colour(n)]));
-    const { subtitles: all, bad, cuts, peaks, selected } = data(), from = (edge?.middle ?? now()) - span / 2, x = t => (t - from) / span * width;
+    const { style, film, subtitles: all, bad, cuts, peaks, selected } = data(), from = (edge?.middle ?? now()) - span / 2, x = t => (t - from) / span * width;
     const subtitles = edge ? all?.map((s, i) => i === edge.place ? { ...s, start: edge.start, end: edge.end } : s) : all;
     context.setTransform(scale, 0, 0, scale, 0, 0);
     context.clearRect(0, 0, width, height);
+    context.textBaseline = 'middle';
+    const sound = (middle, half, colour) => {
+      if (!peaks) return;
+      // Drawn against the film's own loudest moment, so that a quiet mix is seen too.
+      if (measured !== peaks) [measured, loudest] = [peaks, Math.max(0.05, peaks.reduce((a, b) => Math.max(a, b), 0))];
+      context.fillStyle = colour;
+      for (let px = 0; px < width; px++) {
+        const a = Math.floor((from + px / width * span) * RATE), b = Math.max(a + 1, Math.floor((from + (px + 1) / width * span) * RATE));
+        let peak = 0;
+        for (let i = Math.max(0, a); i < Math.min(b, peaks.length); i++) peak = Math.max(peak, peaks[i]);
+        const h = Math.max(peaks[a] === undefined ? 0 : 0.5, peak / loudest * half);
+        context.fillRect(px, middle - h, 1, 2 * h);
+      }
+    };
+    describe();
+    colourPage(style === 'shots' ? tint(shotAt(cuts, now())) : '');
+    if (style !== 'plain') {
+      const view = { context, width, height, x, from, span, length: length(), now: now(), film, colours, subtitles: subtitles ?? [], bad, cuts, selected, stills, sound };
+      return style === 'shots' ? cards(view) : strip(view);
+    }
     context.fillStyle = colours.panel;
     context.fillRect(x(0), 0, x(length()) - x(0), height);
     context.font = '12px system-ui, sans-serif';
-    context.textBaseline = 'middle';
 
     context.fillStyle = colours.muted;
     const step = [1, 2, 5, 10, 30, 60, 120, 300, 600, 1800].find(s => s / span * width > 60) ?? 3600;
@@ -81,19 +108,7 @@ export function timeline({ canvas, video, data, select, retime }) {
       context.fillRect(left + wide - 1, TOP, 1, height - TOP);
     });
 
-    context.fillStyle = colours.muted;
-    if (peaks) {
-      // Drawn against the film's own loudest moment, so that a quiet mix is seen too.
-      if (measured !== peaks) [measured, loudest] = [peaks, Math.max(0.05, peaks.reduce((a, b) => Math.max(a, b), 0))];
-      const middle = (TOP + BARS + height) / 2 + 2, half = (height - TOP - BARS) / 2 - 4;
-      for (let px = 0; px < width; px++) {
-        const a = Math.floor((from + px / width * span) * RATE), b = Math.max(a + 1, Math.floor((from + (px + 1) / width * span) * RATE));
-        let peak = 0;
-        for (let i = Math.max(0, a); i < Math.min(b, peaks.length); i++) peak = Math.max(peak, peaks[i]);
-        const h = Math.max(peaks[a] === undefined ? 0 : 0.5, peak / loudest * half);
-        context.fillRect(px, middle - h, 1, 2 * h);
-      }
-    }
+    sound((TOP + BARS + height) / 2 + 2, (height - TOP - BARS) / 2 - 4, colours.muted);
 
     (subtitles ?? []).forEach((s, i) => {
       const left = x(s.start), wide = Math.max(2, x(s.end) - left);
@@ -128,7 +143,17 @@ export function timeline({ canvas, video, data, select, retime }) {
         context.fill();
       }
     }
+  }
 
+  // Shots' page has the colour of the shot shown.
+  let page = '';
+  function colourPage(colour) {
+    if (colour === page) return;
+    page = colour;
+    document.documentElement.style.setProperty('--bg', colour);
+  }
+
+  function describe() {
     canvas.setAttribute('aria-valuemax', length().toFixed(1));
     canvas.setAttribute('aria-valuenow', now().toFixed(1));
     canvas.setAttribute('aria-valuetext', `${now().toFixed(1)} seconds`);
@@ -218,6 +243,14 @@ export function timeline({ canvas, video, data, select, retime }) {
 
   return {
     draw,
+    now,
+    seek,
+    // Another style: its colours, and as much of the film as suits it.
+    restyle() {
+      colours = null;
+      span = { plain: 20, shots: 10 }[data().style] ?? (innerWidth < 700 ? 20 : 40);
+      draw();
+    },
     zoom(by) {
       span = SPANS[Math.max(0, Math.min(SPANS.length - 1, SPANS.indexOf(span) + by))];
       draw();

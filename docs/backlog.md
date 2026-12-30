@@ -78,6 +78,11 @@ Next is in priority order. A finished item moves to `docs/backlog-done.md`.
 
 ## Waiting
 
+- Which of the page's styles to keep
+  - Why: four are there to be compared (docs/decisions/2026-12-30-styles.md); each one kept is one more to test at every
+    change
+  - Status: Waiting on the owner
+
 - Protect `main`
   - Why: changes should need a pull request and a green `build`. Settings, Rules, Rulesets, New ruleset, Import a ruleset:
     `.github/rulesets/protect-main.json`. Then General: allow auto-merge, automatically delete head branches; and
