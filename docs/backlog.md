@@ -4,17 +4,6 @@ Next is in priority order. A finished item moves to `docs/backlog-done.md`.
 
 ## Next
 
-- Find a subtitle that starts just after a cut, or ends just before one
-  - Why: only subtitles that cross a cut are checked, so one 3 frames after it passes (seen 2026-12-27). The plan's
-    "beside a cut" can be read as both. Netflix: within half a second, start on the cut and end 2 frames before it
-    (docs/limits.md)
-  - Status: Next
-
-- Count the limit at a cut in seconds, as its source does
-  - Why: Netflix's is half a second, and exactly that is allowed; `cutFrames` is 12 at any frame rate, and 12 is reported
-    (docs/limits.md)
-  - Status: Waiting on the owner: it changes a rule in the rules file
-
 - Gaps that are neither 2 frames nor half a second
   - Why: Netflix has gaps of 3 to 11 frames at 24 a second closed to 2 (docs/limits.md); only shorter ones are found
   - Status: Next

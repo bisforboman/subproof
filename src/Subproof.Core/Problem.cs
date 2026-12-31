@@ -30,11 +30,17 @@ public enum ProblemKind
     /// <summary>Another starts too soon after it. Value: the gap in frames.</summary>
     GapTooSmall,
 
-    /// <summary>It ends just after a cut. Value: how many frames after.</summary>
+    /// <summary>It ends just after a cut. Value: how many seconds after.</summary>
     HangsOverCut,
 
-    /// <summary>It starts just before a cut. Value: how many frames before.</summary>
+    /// <summary>It starts just before a cut. Value: how many seconds before.</summary>
     StartsBeforeCut,
+
+    /// <summary>It starts just after a cut, not on it. Value: how many seconds after.</summary>
+    StartsAfterCut,
+
+    /// <summary>It ends just before a cut, but sooner than the gap before it. Value: how many seconds before.</summary>
+    EndsBeforeCut,
 
     /// <summary>
     /// Still on screen after the video's end, or not on screen before it. Value: when it ends, in seconds. Limit:

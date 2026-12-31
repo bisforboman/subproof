@@ -12,7 +12,7 @@ import { timeline } from './timeline.js';
 
 const $ = id => document.getElementById(id);
 const WORDS = ['name', 'source'];
-const FIELDS = [...WORDS, 'maxCharactersPerSecond', 'maxLineLength', 'maxLines', 'minSeconds', 'maxSeconds', 'minGapFrames', 'cutFrames', 'frameRate'];
+const FIELDS = [...WORDS, 'maxCharactersPerSecond', 'maxLineLength', 'maxLines', 'minSeconds', 'maxSeconds', 'minGapFrames', 'cutLimit', 'cutUnit', 'frameRate'];
 const EXAMPLE = 'The example';
 const KEPT = 'subproof.limits', STYLE = 'subproof.style';
 const style = () => document.documentElement.dataset.style, plain = () => style() === 'plain';
@@ -21,6 +21,9 @@ const style = () => document.documentElement.dataset.style, plain = () => style(
 const over = (value, digits) => String(Math.ceil(value * 10 ** digits - 1e-6) / 10 ** digits);
 const under = (value, digits) => String(Math.floor(value * 10 ** digits + 1e-6) / 10 ** digits);
 const count = (n, word) => `${n} ${word}${Number(n) === 1 ? '' : 's'}`;
+
+// How far from a cut: in frames, which is how it is mended, and in seconds too where the limit is.
+const fromCut = p => count(Math.round(p.value / frame() * 10) / 10, 'frame') + ($('cutUnit').value === 'seconds' ? ` (${under(p.value, 2)} s)` : '');
 
 const KINDS = {
   unreadable: ['Can\'t be read', p => `Not checked: no times that can be read on line ${p.line}, such as ${result.times}`],
@@ -35,9 +38,11 @@ const KINDS = {
   tooManyLines: ['Too many lines', p => `Too many lines: ${p.value}, at most ${p.limit}`],
   overlap: ['Overlaps', p => `Overlaps subtitle ${p.next + 1} by ${over(p.value, 3)} s`],
   gapTooSmall: ['Small gaps', p => `Too close to subtitle ${p.next + 1}: ${count(under(p.value, 1), 'frame')} between, at least ${p.limit}`],
-  hangsOverCut: ['Over a cut', p => `Hangs over a cut by ${count(Math.round(p.value), 'frame')}`],
+  hangsOverCut: ['Over a cut', p => `Hangs over a cut by ${fromCut(p)}`],
   afterTheEnd: ['After the end', (p, fix, s) => s.start >= p.limit ? `Not shown: the video ends before it, at ${clock(p.limit)}` : `Still on screen when the video ends, ${over(p.value - p.limit, 3)} s too long`],
-  startsBeforeCut: ['Before a cut', p => `Starts ${count(Math.round(p.value), 'frame')} before a cut`],
+  startsBeforeCut: ['Before a cut', p => `Starts ${fromCut(p)} before a cut`],
+  startsAfterCut: ['After a cut', p => `Starts ${fromCut(p)} after a cut`],
+  endsBeforeCut: ['Ends before a cut', p => `Ends ${fromCut(p)} before a cut`],
 };
 
 const api = (async () => {
@@ -774,10 +779,20 @@ addEventListener('drop', e => {
 
 // The rules: the form's fields are the ones in force, kept in this browser. `loaded` is the file they came from, to say
 // when they have been changed since; without one they are compared with the starting rules, the fields' own defaults.
-const STARTING = Object.fromEntries(FIELDS.map(f => [f, $(f).defaultValue]));
+const STARTING = Object.fromEntries(FIELDS.map(f => [f, f === 'cutUnit' ? 'seconds' : $(f).defaultValue]));
 const fields = () => Object.fromEntries(FIELDS.map(f => [f, $(f).value.trim()]));
-const fill = values => { for (const f of FIELDS) $(f).value = values[f] ?? ''; };
+function fill(values) {
+  for (const f of FIELDS) $(f).value = values[f] ?? '';
+  turned = null;
+  unitChosen();
+}
+// Whole frames, or any part of a second.
+function unitChosen() {
+  $('cutLimit').step = $('cutUnit').value === 'frames' ? '1' : 'any';
+  $('cutLimit').min = $('cutUnit').value === 'frames' ? '1' : '0.001';
+}
 let loaded = null;
+let turned = null;   // the limit at a cut last counted the other way, { from, to }
 
 function nameRules() {
   const now = fields(), from = loaded ?? STARTING;
@@ -789,8 +804,8 @@ function nameRules() {
 function rulesText() {
   const now = fields();
   return JSON.stringify(Object.fromEntries(FIELDS
-    .filter(f => now[f] || !WORDS.includes(f))
-    .map(f => [f, WORDS.includes(f) ? now[f] : now[f] === '' ? null : Number(now[f])])));
+    .filter(f => f !== 'cutUnit' && (now[f] || !WORDS.includes(f)))
+    .map(f => [f !== 'cutLimit' ? f : now.cutUnit === 'frames' ? 'cutFrames' : 'cutSeconds', WORDS.includes(f) ? now[f] : now[f] === '' ? null : Number(now[f])])));
 }
 
 // The rules in force as a file's text, or null, saying what is wrong with them.
@@ -810,6 +825,9 @@ async function rulesChanged() {
   await check();
 }
 
+// 5/6 is shown as 0.83333, not with all its decimals.
+const shown = v => v == null ? '' : String(typeof v === 'number' && !Number.isInteger(v) ? Number(v.toPrecision(5)) : v);
+
 async function openRules(picked) {
   if (picked.size > 1e6) {
     $('rules').open = true;
@@ -819,8 +837,8 @@ async function openRules(picked) {
   const rules = await readRules(await picked.text(), `${picked.name} wasn't loaded. `);
   if (!rules) return;
   const values = JSON.parse(rules);
-  // 5/6 is shown as 0.83333, not with all its decimals.
-  const shown = v => v == null ? '' : String(typeof v === 'number' && !Number.isInteger(v) ? Number(v.toPrecision(5)) : v);
+  values.cutLimit = values.cutFrames ?? values.cutSeconds;
+  values.cutUnit = values.cutFrames == null ? 'seconds' : 'frames';
   fill(Object.fromEntries(FIELDS.map(f => [f, shown(values[f])])));
   loaded = fields();
   await rulesChanged();
@@ -828,15 +846,30 @@ async function openRules(picked) {
 
 try {
   const kept = JSON.parse(localStorage.getItem(KEPT) ?? '{}');
+  // Kept before the limit at a cut could be in seconds. 12 frames without a rules file was the start, not a choice.
+  for (const old of [kept, kept.loaded]) {
+    if (typeof old?.cutFrames === 'string' && !('cutLimit' in old) && (kept.loaded || old.cutFrames !== '12')) Object.assign(old, { cutLimit: old.cutFrames, cutUnit: 'frames' });
+  }
   for (const f of FIELDS) if (typeof kept[f] === 'string') $(f).value = kept[f];
+  unitChosen();
   if (kept.loaded && FIELDS.every(f => typeof kept.loaded[f] === 'string')) loaded = kept.loaded;
 } catch { /* the starting rules, then */ }
 nameRules();
 
 $('form').oninput = rulesChanged;
+// The limit stays as it is, counted the other way: in whole frames no fewer than the seconds. Changed back at once, it is
+// what it was.
+$('cutUnit').oninput = () => {
+  const now = $('cutLimit').value, frames = $('cutUnit').value === 'frames';
+  const to = !now ? '' : turned?.to === now ? turned.from : shown(frames ? Math.max(1, Math.ceil(now / frame() - 1e-3)) : now * frame());
+  turned = { from: now, to };
+  unitChosen();
+  $('cutLimit').value = to;
+};   // and then the form's own
 $('form').onsubmit = e => e.preventDefault();
 $('form').onreset = () => setTimeout(() => {   // after the fields are back
-  loaded = null;
+  loaded = turned = null;
+  unitChosen();
   rulesChanged();
 });
 $('load').onclick = () => $('rules-file').click();

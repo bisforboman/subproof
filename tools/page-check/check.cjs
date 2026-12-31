@@ -123,6 +123,46 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
       await page.locator('#rules-name', { hasText: /^starting rules$/ }).waitFor();
       await summary.filter({ hasText: '5 problems' }).waitFor();
 
+      // The limit at a cut, in seconds or in frames; what this browser kept from before it could be either.
+      const cut = () => page.evaluate(() => ['cutLimit', 'cutUnit'].map(id => document.getElementById(id).value));
+      const reopened = async values => {
+        await page.evaluate(v => {
+          const now = JSON.parse(localStorage.getItem('subproof.limits')), { cutLimit, cutUnit, ...old } = now;
+          localStorage.setItem('subproof.limits', JSON.stringify({ ...old, ...v, loaded: v.loaded ? { ...old, ...v.loaded } : null }));
+        }, values);
+        await page.reload();
+        return [...await cut(), await page.textContent('#rules-name')];
+      };
+      assert.deepEqual(await cut(), ['0.5', 'seconds']);
+      await page.selectOption('#cutUnit', 'frames');
+      assert.deepEqual(await cut(), ['13', 'frames']);   // 12.5 at 25 a second
+      await page.selectOption('#cutUnit', 'seconds');
+      assert.deepEqual(await cut(), ['0.5', 'seconds']);
+      await page.selectOption('#cutUnit', 'frames');
+      await page.fill('#cutLimit', '12');
+      const [inFrames] = await Promise.all([page.waitForEvent('download'), page.click('#save')]);
+      const either = JSON.parse(await readFile(await inFrames.path(), 'utf8'));
+      assert.deepEqual([either.cutFrames, 'cutSeconds' in either], [12, false]);
+      await page.selectOption('#cutUnit', 'seconds');
+      assert.deepEqual(await cut(), ['0.48', 'seconds']);
+      await load('frames.json', '{ "name": "Frames", "cutFrames": 10 }');
+      await page.locator('#rules-name', { hasText: /^Frames$/ }).waitFor();
+      assert.deepEqual(await cut(), ['10', 'frames']);
+      await page.reload();
+      assert.deepEqual(await cut(), ['10', 'frames']);
+      await page.click('summary');
+      await page.getByRole('button', { name: 'Back to the starting rules' }).click();
+      await page.locator('#rules-name', { hasText: /^starting rules$/ }).waitFor();
+      assert.deepEqual(await reopened({ cutFrames: '12' }), ['0.5', 'seconds', 'starting rules']);
+      assert.deepEqual(await reopened({ cutFrames: '10' }), ['10', 'frames', 'starting rules, changed']);
+      assert.deepEqual(await reopened({ name: 'Old', cutFrames: '12', loaded: { name: 'Old', cutFrames: '12' } }), ['12', 'frames', 'Old']);
+      await page.click('summary');
+      await page.getByRole('button', { name: 'Back to the starting rules' }).click();
+      await page.locator('#rules-name', { hasText: /^starting rules$/ }).waitFor();
+      assert.deepEqual(await cut(), ['0.5', 'seconds']);
+      await page.click('#example');
+      await summary.filter({ hasText: '5 problems' }).waitFor();
+
       // The video: a problem picked is shown in it, with its subtitle; what can't be played is said.
       const jump = async (n, cues) => {
         await page.getByRole('button', { name: `Show subtitle ${n} in the video` }).first().click();
@@ -195,7 +235,7 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
       await page.click('#find-cuts');
       await page.locator('#cuts-note', { hasText: '2 cuts found.' }).waitFor({ timeout: 60000 });
       await summary.filter({ hasText: '7 problems' }).waitFor();
-      assert.deepEqual((await problems.allTextContents()).filter(t => /cut/.test(t)), ['Hangs over a cut by 6 frames', 'Starts 4 frames before a cut']);
+      assert.deepEqual((await problems.allTextContents()).filter(t => /cut/.test(t)), ['Hangs over a cut by 6 frames (0.24 s)', 'Starts 4 frames (0.16 s) before a cut']);
       assert.match(await page.textContent('#file-line'), /2 cuts\. 25 frames per second, from the video\./);
       if (shots) {
         await jump(2, ['Then we have\ntwenty minutes.']);
@@ -404,6 +444,17 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
       await page.click('#fix-all');
       await summary.filter({ hasText: 'No problems found' }).waitFor();
       assert.equal((await readFile(await (await Promise.all([page.waitForEvent('download'), page.click('#download')]))[0].path(), 'utf8')), '1\n00:00:01,000 --> 00:00:04,000\nYes.\n');
+      await page.click('#remove-video');
+
+      // Beside a cut without crossing it: the first goes on to the gap before it, the second starts on it.
+      await page.setInputFiles('#video-file', film);
+      await pick('beside.srt', Buffer.from('1\n00:00:04,000 --> 00:00:06,200\nYes.\n\n2\n00:00:06,520 --> 00:00:08,000\nNo.\n'));
+      await loadCuts('6.4\n');
+      await summary.filter({ hasText: '2 problems' }).waitFor();
+      assert.deepEqual(await problems.allTextContents(), ['Ends 5 frames (0.2 s) before a cut', 'Starts 3 frames (0.12 s) after a cut']);
+      await page.click('#fix-all');
+      await summary.filter({ hasText: 'No problems found' }).waitFor();
+      assert.equal((await readFile(await (await Promise.all([page.waitForEvent('download'), page.click('#download')]))[0].path(), 'utf8')), '1\n00:00:04,000 --> 00:00:06,320\nYes.\n\n2\n00:00:06,400 --> 00:00:08,000\nNo.\n');
       await page.click('#remove-video');
 
       // Too fast with no room to stay longer: how much to cut, followed as the text is shortened.

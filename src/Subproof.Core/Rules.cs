@@ -31,11 +31,19 @@ public sealed partial record Rules
     public int? MinGapFrames { get; init; } = 2;
 
     /// <summary>
-    /// How near a cut, in frames, a subtitle that crosses it must end or start to be a slip rather than meant. Its
-    /// source counts in half seconds instead (docs/limits.md).
+    /// How near a cut, in seconds, a subtitle may not start or end, unless it starts on the cut or ends the gap before
+    /// it. Exactly this near is allowed.
     /// </summary>
-    public int? CutFrames { get; init; } = 12;
+    public double? CutSeconds { get; init; } = 0.5;
+
+    /// <summary>The same in frames, for a guide that counts in them; used instead of <see cref="CutSeconds"/> when it is set.</summary>
+    public int? CutFrames { get; init; }
 
     /// <summary>The video's frames a second, which the gap and the cuts are counted in. A subtitle file doesn't say it.</summary>
     public double FrameRate { get; init; } = 25;
+
+    // In seconds, whichever way it is said.
+    internal double? CutLimit => CutFrames is int frames ? frames / FrameRate : CutSeconds;
+
+    internal double Gap => (MinGapFrames ?? 0) / FrameRate;
 }

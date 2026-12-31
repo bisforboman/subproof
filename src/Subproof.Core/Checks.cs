@@ -32,8 +32,8 @@ public static partial class Checks
                 problems.Add(new Problem(ProblemKind.AfterTheEnd, i, subtitles[i].End.TotalSeconds, last));
         }
 
-        if (rules.CutFrames is int near && cuts is not null)
-            CheckCuts(subtitles, cuts, near, rules.FrameRate, problems);
+        if (rules.CutLimit is double near && cuts is not null)
+            CheckCuts(subtitles, cuts, near, rules, problems);
         CheckNeighbours(subtitles, rules, problems);
         return [.. problems.OrderBy(p => p.Index)];
     }
@@ -77,23 +77,41 @@ public static partial class Checks
             problems.Add(new Problem(ProblemKind.TooManyLines, index, lines.Count, most));
     }
 
-    // A subtitle on screen on both sides of a cut, but only just on one of them. Under half a frame isn't on that side:
-    // the file's times and the cut's are rounded.
-    private static void CheckCuts(IReadOnlyList<Subtitle> subtitles, IReadOnlyList<double> cuts, int near, double frameRate, List<Problem> problems)
+    // A subtitle that crosses a cut is on screen long enough on both sides of it; one that doesn't starts on it or well
+    // after, and ends the gap before it or well before. Under half a frame is no distance: the file's times and the
+    // cut's are rounded.
+    private static void CheckCuts(IReadOnlyList<Subtitle> subtitles, IReadOnlyList<double> cuts, double limit, Rules rules, List<Problem> problems)
     {
+        double half = 0.5 / rules.FrameRate;
+        bool IsNear(double seconds) => seconds + Rounding < limit - Epsilon;
+
         for (int i = 0; i < subtitles.Count; i++)
         {
+            double start = subtitles[i].Start.TotalSeconds, end = subtitles[i].End.TotalSeconds;
+            if (end <= start)
+                continue;
+
+            // The cut it starts on or after, and the one it ends on or before.
+            double last = double.NegativeInfinity, next = double.PositiveInfinity;
             foreach (double cut in cuts)
             {
-                double before = (cut - subtitles[i].Start.TotalSeconds) * frameRate;
-                double after = (subtitles[i].End.TotalSeconds - cut) * frameRate;
-                if (before < 0.5 || after < 0.5)
+                double before = cut - start, after = end - cut;
+                if (before < half)
+                    last = Math.Max(last, cut);
+                if (after < half)
+                    next = Math.Min(next, cut);
+                if (before < half || after < half)
                     continue;
-                if (after < near + 0.5)
-                    problems.Add(new Problem(ProblemKind.HangsOverCut, i, after, near, Cut: cut));
-                if (before < near + 0.5)
-                    problems.Add(new Problem(ProblemKind.StartsBeforeCut, i, before, near, Cut: cut));
+                if (IsNear(after))
+                    problems.Add(new Problem(ProblemKind.HangsOverCut, i, after, limit, Cut: cut));
+                if (IsNear(before))
+                    problems.Add(new Problem(ProblemKind.StartsBeforeCut, i, before, limit, Cut: cut));
             }
+
+            if (start - last >= half && IsNear(start - last))
+                problems.Add(new Problem(ProblemKind.StartsAfterCut, i, start - last, limit, Cut: last));
+            if (next - end >= rules.Gap + half && IsNear(next - end))
+                problems.Add(new Problem(ProblemKind.EndsBeforeCut, i, next - end, limit, Cut: next));
         }
     }
 

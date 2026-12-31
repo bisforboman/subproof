@@ -133,32 +133,92 @@ public class ChecksTests
     [Theory]
     [InlineData(1000, 2000)]
     [InlineData(1000, 2019)]
-    [InlineData(1000, 2520)]
+    [InlineData(1000, 2500)]
+    [InlineData(1000, 2499)]   // rounding
+    [InlineData(1000, 1920)]   // the gap before it
+    [InlineData(1000, 1901)]
+    [InlineData(600, 1500)]
+    [InlineData(600, 1501)]
     [InlineData(2000, 3000)]
     [InlineData(1981, 3000)]
-    [InlineData(1480, 3000)]
+    [InlineData(1500, 3000)]
+    [InlineData(1501, 3000)]
+    [InlineData(2019, 3000)]
+    [InlineData(2500, 4000)]
+    [InlineData(2499, 4000)]
     public void Ending_or_starting_on_a_cut_or_well_across_it_passes(int start, int end) =>
         Assert.Empty(Checks.Run([At(start, end)], Starting, [2]));
 
     [Theory]
-    [InlineData(2040, 1)]
-    [InlineData(2480, 12)]
-    public void Ending_just_after_a_cut_hangs_over_it(int end, double frames)
+    [InlineData(2040, 0.04)]
+    [InlineData(2498, 0.498)]
+    public void Ending_just_after_a_cut_hangs_over_it(int end, double seconds)
     {
         var problem = Assert.Single(Checks.Run([At(1000, end)], Starting, [0.5, 2, 5]));
         Assert.Equal((ProblemKind.HangsOverCut, 0, 2.0), (problem.Kind, problem.Index, problem.Cut));
-        Assert.Equal(frames, problem.Value, 6);
+        Assert.Equal(seconds, problem.Value, 6);
     }
 
     [Theory]
-    [InlineData(1960, 1)]
-    [InlineData(1520, 12)]
-    public void Starting_just_before_a_cut_is_too_early(int start, double frames)
+    [InlineData(1960, 0.04)]
+    [InlineData(1502, 0.498)]
+    public void Starting_just_before_a_cut_is_too_early(int start, double seconds)
     {
         var problem = Assert.Single(Checks.Run([At(start, 3000)], Starting, [2]));
         Assert.Equal((ProblemKind.StartsBeforeCut, 0, 2.0), (problem.Kind, problem.Index, problem.Cut));
-        Assert.Equal(frames, problem.Value, 6);
+        Assert.Equal(seconds, problem.Value, 6);
     }
+
+    [Theory]
+    [InlineData(2021, 0.021)]
+    [InlineData(2498, 0.498)]
+    public void Starting_just_after_a_cut_is_too_late(int start, double seconds)
+    {
+        var problem = Assert.Single(Checks.Run([At(start, 4000)], Starting, [2]));
+        Assert.Equal((ProblemKind.StartsAfterCut, 0, 2.0), (problem.Kind, problem.Index, problem.Cut));
+        Assert.Equal(seconds, problem.Value, 6);
+    }
+
+    // The gap before the cut is 80 ms.
+    [Theory]
+    [InlineData(1899, 0.101)]
+    [InlineData(1502, 0.498)]
+    public void Ending_just_before_a_cut_is_too_early(int end, double seconds)
+    {
+        var problem = Assert.Single(Checks.Run([At(500, end)], Starting, [2]));
+        Assert.Equal((ProblemKind.EndsBeforeCut, 0, 2.0), (problem.Kind, problem.Index, problem.Cut));
+        Assert.Equal(seconds, problem.Value, 6);
+    }
+
+    // On the second of two cuts close together, and the gap before the first.
+    [Fact]
+    public void Only_the_nearest_cut_counts_for_one_that_crosses_none()
+    {
+        Assert.Empty(Checks.Run([At(2000, 4000)], Starting, [1.7, 2]));
+        Assert.Empty(Checks.Run([At(500, 1920)], Starting, [2, 2.3]));
+        Assert.Equal(2, Assert.Single(Checks.Run([At(2100, 4000)], Starting, [2, 1.7])).Cut);
+    }
+
+    // Half a second is 12 frames at 24 a second, 15 at 30, and between 12 and 13 at 25.
+    [Theory]
+    [InlineData(24, 12, true)]
+    [InlineData(24, 11, false)]
+    [InlineData(24000 / 1001.0, 12, true)]
+    [InlineData(24000 / 1001.0, 11, false)]
+    [InlineData(25, 13, true)]
+    [InlineData(25, 12, false)]
+    [InlineData(30, 15, true)]
+    [InlineData(30, 14, false)]
+    public void The_limit_at_a_cut_is_in_seconds_at_any_frame_rate(double rate, int frames, bool passes) =>
+        Assert.Equal(passes, Checks.Run([At(1000, (int)Math.Round(2000 + (frames * 1000 / rate)))], Starting with { FrameRate = rate }, [2]).Count == 0);
+
+    [Theory]
+    [InlineData(24, 12, true)]
+    [InlineData(24, 11, false)]
+    [InlineData(30, 12, true)]
+    [InlineData(30, 11, false)]
+    public void The_limit_at_a_cut_can_be_in_frames(double rate, int frames, bool passes) =>
+        Assert.Equal(passes, Checks.Run([At(1000, (int)Math.Round(2000 + (frames * 1000 / rate)))], Starting with { FrameRate = rate, CutSeconds = null, CutFrames = 12 }, [2]).Count == 0);
 
     // 1 ms past it is rounding.
     [Theory]
@@ -175,7 +235,7 @@ public class ChecksTests
     [Fact]
     public void What_is_turned_off_is_not_checked_but_impossible_times_are()
     {
-        var off = new Rules { MaxCharactersPerSecond = null, MaxLineLength = null, MaxLines = null, MinSeconds = null, MaxSeconds = null, MinGapFrames = null, CutFrames = null };
+        var off = new Rules { MaxCharactersPerSecond = null, MaxLineLength = null, MaxLines = null, MinSeconds = null, MaxSeconds = null, MinGapFrames = null, CutSeconds = null };
         Assert.Empty(Checks.Run([At(0, 100, Letters(50) + "\nb\nc"), At(100, 9000)], off, [0.12]));
         Assert.Equal([ProblemKind.Overlap, ProblemKind.EndsBeforeItStarts], Checks.Run([At(0, 200), At(100, 300), At(500, 400)], off).Select(p => p.Kind));
     }
