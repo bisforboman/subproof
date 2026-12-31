@@ -457,6 +457,68 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
       assert.equal((await readFile(await (await Promise.all([page.waitForEvent('download'), page.click('#download')]))[0].path(), 'utf8')), '1\n00:00:04,000 --> 00:00:06,320\nYes.\n\n2\n00:00:06,400 --> 00:00:08,000\nNo.\n');
       await page.click('#remove-video');
 
+      // From the keyboard: the problems one after another and round, just one subtitle, a frame at a time.
+      await pick('keys.srt', Buffer.from('1\n00:00:01,000 --> 00:00:01,400\nYes.\n\n2\n00:00:04,000 -> 00:00:06,000\nTwo\n\n3\n00:00:08,000 --> 00:00:10,000\nNo.\n\n4\n00:00:12,000 --> 00:00:12,400\nGo.\n'));
+      await summary.filter({ hasText: '3 problems' }).waitFor();
+      await page.setInputFiles('#video-file', film);
+      await page.locator('#video-name', { hasText: 'film.mp4' }).waitFor();
+      await page.evaluate(() => { document.getElementById('video').muted = true; document.activeElement.blur(); });
+      const press = key => page.keyboard.press(key), shown = page.locator('#problems li.shown'), at = page.locator('#play-this');
+      const paused = () => page.evaluate(() => document.getElementById('video').paused);
+      await press('ArrowRight');
+      await near(1.05, 'the first problem');
+      await press('ArrowRight');
+      await shown.filter({ hasText: 'Line 6' }).waitFor();
+      await press('ArrowRight');
+      await near(12.05, 'the next that can be read');
+      await press('ArrowRight');
+      await near(1.05, 'round to the first');
+      await press('ArrowLeft');
+      await near(12.05, 'round to the last');
+      if (shots) await page.screenshot({ path: path.join(shots, `keys-${width}.png`) });
+      const once = async (start, how) => {
+        const ran = await page.evaluateHandle(() => {
+          const v = document.getElementById('video'), seen = { from: null, stops: 0 };
+          v.addEventListener('playing', () => { seen.from ??= v.currentTime; });
+          v.addEventListener('pause', () => seen.stops++);
+          return seen;
+        });
+        await how();
+        await page.waitForFunction(seen => seen.stops && !document.getElementById('video').seeking, ran);
+        const from = await ran.evaluate(seen => seen.from);
+        assert.ok(from >= start - 0.01 && from < start + 0.3, `played from ${from}`);
+        assert.ok(Math.abs(await time() - (start + 0.38)) < 0.001, `stopped at ${await time()}`);
+        await page.waitForTimeout(300);
+        assert.equal(await paused(), true);
+      };
+      await once(12, () => press('r'));
+      await once(12, () => at.click());
+      await press('.');
+      await near(12.42, 'a frame on');
+      await press(',');
+      await press(',');
+      await page.waitForFunction(() => Math.abs(document.getElementById('video').currentTime - 12.34) < 0.001);
+      await page.evaluate(() => document.activeElement.blur());
+      await press(' ');
+      await page.waitForFunction(() => !document.getElementById('video').paused);
+      await press(' ');
+      await page.waitForFunction(() => document.getElementById('video').paused);
+      await page.getByRole('button', { name: 'Too short (2)' }).click();   // only those shown are gone through
+      await press('ArrowRight');
+      await near(1.05, 'the first shown');
+      await press('ArrowRight');
+      await near(12.05, 'the next shown');
+      await page.click('#words');
+      await page.keyboard.press('End');
+      await page.keyboard.type('r,. ');   // text, in the text
+      assert.equal(await page.inputValue('#words'), 'Go.r,. ');
+      assert.equal(await paused(), true);
+      await page.click('#editor-close');
+      await page.click('#undo');
+      await page.waitForFunction(() => document.getElementById('undo').disabled);
+      await page.click('#remove-video');
+      assert.equal(await at.isVisible(), false);
+
       // Too fast with no room to stay longer: how much to cut, followed as the text is shortened.
       await pick('tight.srt', Buffer.from('1\n00:00:01,000 --> 00:00:02,000\nNobody has lived here.\n\n2\n00:00:02,080 --> 00:00:04,000\nNo.\n'));
       const tight = words => problems.filter({ hasText: `at most 17. Cut ${words}, or make room for it to stay longer` }).waitFor();
@@ -589,7 +651,12 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
         .filter(e => e.checkVisibility({ visibilityProperty: true }) && !e.closest('#script, .panel'))
         .filter(e => {
           const { left, top, width, height } = e.getBoundingClientRect(), hit = document.elementFromPoint(left + width / 2, top + height / 2);
-          return !(e.contains(hit) || hit?.closest('li') && hit.closest('li') === e.closest('li'));
+          const beside = [...document.querySelectorAll('#tools button, #editor .whole button, #steps button')].find(o => {
+            const r = o.getBoundingClientRect();
+            return e.matches('#tools button, #editor button, #steps button') && o !== e && o.checkVisibility({ visibilityProperty: true })
+              && Math.min(r.right, left + width) - Math.max(r.left, left) > 1 && Math.min(r.bottom, top + height) - Math.max(r.top, top) > 1;
+          });
+          return beside || !(e.contains(hit) || hit?.closest('li') && hit.closest('li') === e.closest('li'));
         }).map(e => e.id || e.textContent)), [], where);
 
       await page.goto(url);
@@ -641,6 +708,19 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
       await page.click('#play');
       await page.locator('#play[aria-label=Pause]').waitFor();
       assert.equal(await showing(), 'showing');
+      await page.click('#play');
+      await page.locator('#play[aria-label=Play]').waitFor();
+      // Just the subtitle: it is still the one edited when it has been played.
+      await page.click('#next');
+      const one = await page.inputValue('#words'), ends = await page.textContent('#end-time');
+      await page.click('#play-this');
+      await page.locator('#play[aria-label=Pause]').waitFor();
+      await page.locator('#play[aria-label=Play]').waitFor();
+      await words(one);
+      assert.equal(await page.textContent('#end-time'), ends);
+      await page.evaluate(() => document.activeElement.blur());
+      await page.keyboard.press('r');
+      await page.locator('#play[aria-label=Pause]').waitFor();
       await page.click('#play');
       await page.locator('#play[aria-label=Play]').waitFor();
       if (style === 'proof') await page.waitForFunction(() => document.querySelector('#script canvas').dataset.done);

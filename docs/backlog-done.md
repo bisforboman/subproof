@@ -124,3 +124,9 @@
   - Why: the limits were second-hand, and the 12 frames beside a cut were a guess
   - Status: Done 2026-12-29 (docs/limits.md, linked from the page). All the starting limits are in Netflix's guides, but the
     one at a cut is half a second there. What else the guides say about cuts and gaps is in the backlog
+
+- Step through the problems from the keyboard, and play just that subtitle
+  - Why: a last check goes through every problem, and each one was a click, then play and pause
+  - Status: Done 2026-12-31, in every style: the arrows go through the problems (only those shown, where some are), space
+    plays, R or its button plays just the subtitle, comma and full stop go a frame. In the plain style space
+    scrolls the page until a subtitle is chosen
