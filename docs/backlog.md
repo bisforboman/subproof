@@ -14,11 +14,6 @@ Next is in priority order. A finished item moves to `docs/backlog-done.md`.
     change, but only then. Its npm package, once published, has the API for both but the splitting
   - Status: Next
 
-- Step through the problems from the keyboard, and play just that subtitle
-  - Why: a last check goes through every problem; now each one is a click, then play and pause. Next, previous, play this
-    one again, a frame back and forward
-  - Status: Next
-
 - Mark a problem as accepted, with a note
   - Why: some are meant, and otherwise come back at each check. Kept in this browser for that file, shown apart from the
     rest, and counted in the report

@@ -385,7 +385,7 @@ function pickSubtitle(place) {
 
 function showEditor() {
   const s = result?.subtitles[selected];
-  $('editor').hidden = !s;
+  $('editor').hidden = $('play-this').disabled = !s;
   showTrack();
   if (!s) return;
   $('editor-title').textContent = `Subtitle ${selected + 1}`;
@@ -495,8 +495,11 @@ function arrange() {
   document.body.classList.toggle('open', open);
   document.body.classList.toggle('film', !!name);
   $('player').hidden = plain() ? !name : !open;
-  $('video').hidden = $('tools').hidden = $('play').hidden = !name;
+  $('video').hidden = $('tools').hidden = $('play').hidden = $('play-this').hidden = !name;
   $('video').controls = plain();
+  // With the editor's buttons, or beside Play where that is on the page.
+  if (plain()) $('split').before($('play-this'));
+  else $('play').after($('play-this'));
 }
 
 // The browser's own subtitles, or the editor's on the picture in their place.
@@ -504,7 +507,7 @@ function showTrack() {
   $('video').textTracks[0].mode = !plain() && $('video').paused && !$('editor').hidden ? 'hidden' : 'showing';
 }
 
-const spots = () => result ? [...new Set(all().map(({ at }) => at))] : [];
+const spots = () => result ? [...new Set(all().filter(({ p }) => !only || kindOf(p) === only).map(({ at }) => at))] : [];
 
 function showPlace() {
   const at = spots(), i = at.indexOf(spot);
@@ -518,9 +521,11 @@ function step(by) {
   fresh = false;
   $('video').pause();
   const to = by > 0 ? at.find(a => a > spot) ?? at[0] : at.findLast(a => a < spot) ?? at.at(-1);
+  const seen = () => { if (plain()) document.querySelector('#problems li.shown')?.scrollIntoView({ block: 'nearest' }); };
   if (Number.isInteger(to)) {
     pickSubtitle(to);
-    showSubtitle(to);
+    showSubtitle(to, result.problems.find(p => p.index === to && (!only || kindOf(p) === only)));
+    seen();
     return;
   }
   pickSubtitle(null);
@@ -531,6 +536,7 @@ function step(by) {
     if (style() === 'proof' && li.classList.contains('shown')) li.scrollIntoView({ block: 'nearest' });
   }
   showPlace();
+  seen();
 }
 
 function follow() {
@@ -554,12 +560,32 @@ for (const event of ['play', 'pause']) {
 }
 const playOrPause = () => $('video').paused ? $('video').play().catch(() => {}) : $('video').pause();
 $('play').onclick = playOrPause;
+
+async function playThis() {
+  keepWords();
+  await editing;
+  const s = result?.subtitles[selected];
+  if (s && s.end > s.start && video.name()) video.play(s);
+}
+$('play-this').onclick = playThis;
+
+// To the middle of a frame, where rounding can't make it the one beside it.
+function byFrame(by) {
+  $('video').pause();
+  const at = Math.max(0, Math.floor(line.now() / frame() + 0.01) + by);
+  line.seek(Math.min((at + 0.5) * frame(), $('video').duration || 0));
+}
 $('previous').onclick = () => step(-1);
 $('next').onclick = () => step(1);
 addEventListener('keydown', e => {
-  if (plain() || !result || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select, canvas, summary')) return;
-  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') step(e.key === 'ArrowRight' ? 1 : -1);
-  else if (e.key === ' ' && !e.target.closest('button, a') && video.name()) playOrPause();
+  if (!result || rearranging || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select')) return;
+  const key = e.key.toLowerCase(), own = e.target.closest('canvas, summary, video');   // they have arrows or space of their own
+  if ((key === 'arrowright' || key === 'arrowleft') && !own) step(key === 'arrowright' ? 1 : -1);
+  else if (!video.name()) return;
+  // In the plain style space scrolls the page until a subtitle is chosen.
+  else if (key === ' ' && !own && !e.target.closest('button, a') && !(plain() && selected === null)) playOrPause();
+  else if (key === 'r' && selected !== null) { if (!e.repeat) playThis(); }
+  else if (key === ',' || key === '.') byFrame(key === '.' ? 1 : -1);
   else return;
   e.preventDefault();
 });

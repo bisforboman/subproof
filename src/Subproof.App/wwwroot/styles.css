@@ -40,6 +40,7 @@
   --i-next: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 5l7 7-7 7'/%3E%3C/svg%3E");
   --i-play: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 5l11 7-11 7z'/%3E%3C/svg%3E");
   --i-pause: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 5v14M16 5v14'/%3E%3C/svg%3E");
+  --i-again: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12a8 8 0 1 0 2.5-5.8M4 4v4.5h4.5M10.5 9v6l4.5-3z'/%3E%3C/svg%3E");
   --i-split: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v18M8 8l-4 4 4 4M16 8l4 4-4 4'/%3E%3C/svg%3E");
   --i-merge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v18M3 12h6M6 9l3 3-3 3M21 12h-6M18 9l-3 3 3 3'/%3E%3C/svg%3E");
   --i-add: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E");
@@ -69,7 +70,7 @@
   #play:hover:enabled { background: var(--fg); }
 
   /* Icons; their words stay for screen readers, and as tooltips. */
-  #add-video, #undo, #download, #split, #merge, #add-after, #delete, #add-here, #find-cuts, #stop-cuts, #save-cuts, #closer, #wider,
+  #add-video, #undo, #download, #play-this, #split, #merge, #add-after, #delete, #add-here, #find-cuts, #stop-cuts, #save-cuts, #closer, #wider,
   #remove-video, #steps button, #problems .fix, .notes .fix, summary, body.open #drop label {
     display: inline-flex; align-items: center; justify-content: center; padding: 0; font-size: 0; list-style: none;
     &::before { content: ""; width: 1.4rem; height: 1.4rem; background: currentColor; mask: var(--icon) center / contain no-repeat; }
@@ -79,6 +80,7 @@
   #add-video { --icon: var(--i-film); }
   #undo { --icon: var(--i-undo); }
   #download { --icon: var(--i-down); }
+  #play-this { --icon: var(--i-again); }
   #split { --icon: var(--i-split); }
   #merge { --icon: var(--i-merge); }
   #add-after { --icon: var(--i-after); }
@@ -141,7 +143,7 @@
   #fix-all::before { content: ""; flex: none; width: 1.25rem; height: 1.25rem; background: currentColor; mask: var(--i-wand) center / contain no-repeat; }
   #fix-all[hidden] ~ #download:enabled { background: var(--fg); color: var(--bg); }
   #summary, .head h3 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
-  #kinds, #figures, #editor-undo, #editor-close, #sound-note { display: none; }
+  #kinds, #keys, #figures, #editor-undo, #editor-close, #sound-note { display: none; }
 
   /* The picture, with the subtitle and what is wrong with it. */
   #player video { grid-area: stage; width: 100%; height: 100%; max-height: none; background: #000; object-fit: contain; }

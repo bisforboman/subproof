@@ -70,9 +70,9 @@
       <canvas id="timeline" tabindex="0" role="slider" aria-label="Timeline" aria-valuemin="0"></canvas>
     </section>
     <div id="steps">
-      <button type="button" id="previous" aria-label="Previous problem" title="Previous problem"></button>
+      <button type="button" id="previous" aria-label="Previous problem" title="Previous problem (←)"></button>
       <button type="button" id="play" aria-label="Play" title="Play"></button>
-      <button type="button" id="next" aria-label="Next problem" title="Next problem"></button>
+      <button type="button" id="next" aria-label="Next problem" title="Next problem (→)"></button>
       <output id="place"></output>
     </div>
     <div id="script" role="group" aria-label="Subtitles"></div>
@@ -98,6 +98,7 @@
         <button type="button" id="download" class="quiet" title="Download" disabled>Download</button>
       </div>
       <p id="edit-note" class="note" role="status"></p>
+      <p id="keys" class="note">Keys: <kbd>←</kbd> <kbd>→</kbd> go through the problems. With a video, <kbd>space</kbd> plays, <kbd>R</kbd> plays just this subtitle, <kbd>,</kbd> and <kbd>.</kbd> go a frame.</p>
       <div id="kinds" role="group" aria-label="Show only"></div>
       <ol id="problems"></ol>
     </section>
@@ -114,6 +115,7 @@
           <button type="button" class="quiet" data-edge="end" data-frames="1" aria-label="End one frame later">+</button></span>
       </div>
       <div class="whole">
+        <button type="button" id="play-this" class="quiet" title="Play this subtitle (R)" aria-label="Play this subtitle" hidden>Play</button>
         <button type="button" id="split" class="quiet" title="Split">Split</button>
         <button type="button" id="merge" class="quiet" title="Merge with next">Merge with next</button>
         <button type="button" id="add-after" class="quiet" title="Add after">Add after</button>

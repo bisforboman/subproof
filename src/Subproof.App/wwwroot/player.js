@@ -63,6 +63,8 @@ export function player({ video, changed }) {
     close(`This browser can't play ${file.name}. An MP4 with H.264 video plays almost everywhere; ProRes, MXF and many MKV files don't.`);
   });
 
+  let watching = 0;   // the frame request of the subtitle played on its own
+
   return {
     open(picked) {
       if (url) URL.revokeObjectURL(url);
@@ -88,6 +90,23 @@ export function player({ video, changed }) {
     // Just inside the subtitle, so that it is on screen even when the seek lands a little early.
     show({ start, end }) {
       video.currentTime = start + Math.max(0, Math.min(0.05, (end - start) / 2));
+    },
+
+    // Just this one: from its start, and stopped on its last moment. Paused or moved elsewhere on the way, it is let go.
+    play({ start, end }) {
+      cancelAnimationFrame(watching);
+      video.currentTime = start;
+      video.play().catch(() => {});
+      const watch = () => {
+        const time = video.currentTime;
+        if (video.paused || time < start - 0.1 || time > end + 1) return;
+        if (time < end) watching = requestAnimationFrame(watch);
+        else {
+          video.pause();
+          video.currentTime = Math.max(start, end - 0.02);
+        }
+      };
+      watching = requestAnimationFrame(watch);
     },
   };
 }
