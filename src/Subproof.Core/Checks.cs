@@ -119,6 +119,8 @@ public static partial class Checks
     private static void CheckNeighbours(IReadOnlyList<Subtitle> subtitles, Rules rules, List<Problem> problems)
     {
         int minGap = rules.MinGapFrames ?? 0;
+        double half = 0.5 / rules.FrameRate;
+        var toCut = problems.Where(p => p.Kind is ProblemKind.EndsBeforeCut or ProblemKind.StartsAfterCut).ToDictionary(p => (p.Kind, p.Index), p => p.Cut!.Value);
         int? before = null;
         foreach (int i in Enumerable.Range(0, subtitles.Count).Where(i => subtitles[i].End > subtitles[i].Start).OrderBy(i => subtitles[i].Start))
         {
@@ -129,11 +131,18 @@ public static partial class Checks
                     problems.Add(new Problem(ProblemKind.Overlap, b, -gap, 0, i));
                 else if (gap + Rounding < (minGap / rules.FrameRate) - Epsilon)
                     problems.Add(new Problem(ProblemKind.GapTooSmall, b, gap * rules.FrameRate, minGap, i));
+                else if (rules.CloseGapSeconds is double shortest && gap >= rules.Gap + half && gap + Rounding < shortest - Epsilon && !GoesToCut(b, i))
+                    problems.Add(new Problem(ProblemKind.GapToClose, b, gap, shortest, i));
             }
 
             if (before is not int longest || subtitles[i].End > subtitles[longest].End)
                 before = i;
         }
+
+        // A cut in the gap that one of them is to go to: then that is the problem, and closes the gap too.
+        bool GoesToCut(int first, int second) =>
+            (toCut.TryGetValue((ProblemKind.EndsBeforeCut, first), out double next) && next < subtitles[second].Start.TotalSeconds + half)
+            || (toCut.TryGetValue((ProblemKind.StartsAfterCut, second), out double last) && last > subtitles[first].End.TotalSeconds - half);
     }
 
     // SubRip's and WebVTT's, whose names can have a class (<c.yellow>), and its times inside a text (<00:01.500>).

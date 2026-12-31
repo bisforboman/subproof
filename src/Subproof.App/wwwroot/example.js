@@ -1,6 +1,6 @@
 // Made-up subtitles with one of most problems, for "Try an example".
 export const example = `1
-00:00:01,200 --> 00:00:03,600
+00:00:01,200 --> 00:00:03,400
 The ferry leaves at six.
 
 2
@@ -22,7 +22,7 @@ My grandmother kept it under
 the third step for forty years.
 
 6
-00:00:18,400 --> 00:00:21,600
+00:00:18,400 --> 00:00:21,400
 Nobody lives out there now.
 
 7

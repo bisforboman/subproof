@@ -115,6 +115,11 @@
   - Why: Netflix's is half a second, and exactly that is allowed; `cutFrames` was 12 at any frame rate, and 12 was reported
   - Status: Done 2026-12-30 (docs/decisions/2026-12-30-limit-at-a-cut.md): `Rules.CutSeconds`, or `CutFrames` instead
 
+- Gaps that are neither 2 frames nor half a second
+  - Why: Netflix has gaps of 3 to 11 frames at 24 a second closed to 2 (docs/limits.md); only shorter ones were found
+  - Status: Done 2026-12-31 (`ProblemKind.GapToClose`), a rule of its own, `closeGapSeconds`, so that it can be turned off.
+    The fix ends the first one later. Where one of the two is to go to a cut in the gap, only that is said
+
 - Tell times that can't be read from text with an arrow or a clock in it
   - Why: after a blank line "go --> there" and "10:30:00 is when" were listed as unreadable, and without one before it
     "00:00:03,000 -> 00:00:04,000" was taken for the text of the subtitle before, with nothing said

@@ -12,7 +12,7 @@ import { timeline } from './timeline.js';
 
 const $ = id => document.getElementById(id);
 const WORDS = ['name', 'source'];
-const FIELDS = [...WORDS, 'maxCharactersPerSecond', 'maxLineLength', 'maxLines', 'minSeconds', 'maxSeconds', 'minGapFrames', 'cutLimit', 'cutUnit', 'frameRate'];
+const FIELDS = [...WORDS, 'maxCharactersPerSecond', 'maxLineLength', 'maxLines', 'minSeconds', 'maxSeconds', 'minGapFrames', 'closeGapSeconds', 'cutLimit', 'cutUnit', 'frameRate'];
 const EXAMPLE = 'The example';
 const KEPT = 'subproof.limits', STYLE = 'subproof.style';
 const style = () => document.documentElement.dataset.style, plain = () => style() === 'plain';
@@ -22,8 +22,9 @@ const over = (value, digits) => String(Math.ceil(value * 10 ** digits - 1e-6) / 
 const under = (value, digits) => String(Math.floor(value * 10 ** digits + 1e-6) / 10 ** digits);
 const count = (n, word) => `${n} ${word}${Number(n) === 1 ? '' : 's'}`;
 
-// How far from a cut: in frames, which is how it is mended, and in seconds too where the limit is.
-const fromCut = p => count(Math.round(p.value / frame() * 10) / 10, 'frame') + ($('cutUnit').value === 'seconds' ? ` (${under(p.value, 2)} s)` : '');
+// Seconds in frames, which is how they are mended, and as they are too where the limit is.
+const inFrames = (p, seconds = true) => count(Math.round(p.value / frame() * 10) / 10, 'frame') + (seconds ? ` (${under(p.value, 2)} s)` : '');
+const fromCut = p => inFrames(p, $('cutUnit').value === 'seconds');
 
 const KINDS = {
   unreadable: ['Can\'t be read', p => `Not checked: no times that can be read on line ${p.line}, such as ${result.times}`],
@@ -38,6 +39,7 @@ const KINDS = {
   tooManyLines: ['Too many lines', p => `Too many lines: ${p.value}, at most ${p.limit}`],
   overlap: ['Overlaps', p => `Overlaps subtitle ${p.next + 1} by ${over(p.value, 3)} s`],
   gapTooSmall: ['Small gaps', p => `Too close to subtitle ${p.next + 1}: ${count(under(p.value, 1), 'frame')} between, at least ${p.limit}`],
+  gapToClose: ['Gaps to close', p => `${inFrames(p)} to subtitle ${p.next + 1}: close the gap to ${count(Number($('minGapFrames').value), 'frame')}, or make it at least ${p.limit} s`],
   hangsOverCut: ['Over a cut', p => `Hangs over a cut by ${fromCut(p)}`],
   afterTheEnd: ['After the end', (p, fix, s) => s.start >= p.limit ? `Not shown: the video ends before it, at ${clock(p.limit)}` : `Still on screen when the video ends, ${over(p.value - p.limit, 3)} s too long`],
   startsBeforeCut: ['Before a cut', p => `Starts ${fromCut(p)} before a cut`],
@@ -850,6 +852,8 @@ try {
   for (const old of [kept, kept.loaded]) {
     if (typeof old?.cutFrames === 'string' && !('cutLimit' in old) && (kept.loaded || old.cutFrames !== '12')) Object.assign(old, { cutLimit: old.cutFrames, cutUnit: 'frames' });
   }
+  // A rule newer than what is kept has its starting value, in the file it came from too.
+  if (kept.loaded) kept.loaded = { closeGapSeconds: STARTING.closeGapSeconds, ...kept.loaded };
   for (const f of FIELDS) if (typeof kept[f] === 'string') $(f).value = kept[f];
   unitChosen();
   if (kept.loaded && FIELDS.every(f => typeof kept.loaded[f] === 'string')) loaded = kept.loaded;

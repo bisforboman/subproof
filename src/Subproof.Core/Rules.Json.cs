@@ -65,6 +65,7 @@ public sealed partial record Rules
             Write("minSeconds", MinSeconds);
             Write("maxSeconds", MaxSeconds);
             Write("minGapFrames", MinGapFrames);
+            Write("closeGapSeconds", CloseGapSeconds);
             if (CutFrames is not null)
                 Write("cutFrames", CutFrames);
             else
@@ -94,10 +95,11 @@ public sealed partial record Rules
         "minSeconds" => this with { MinSeconds = AboveZero(name, value) },
         "maxSeconds" => this with { MaxSeconds = AboveZero(name, value) },
         "minGapFrames" => this with { MinGapFrames = Whole(name, value, 0) },
+        "closeGapSeconds" => this with { CloseGapSeconds = AboveZero(name, value) },
         "cutSeconds" => this with { CutSeconds = AboveZero(name, value) },
         "cutFrames" => this with { CutFrames = Whole(name, value, 1) },
         "frameRate" => this with { FrameRate = AboveZero(name, value) ?? throw new FormatException("\"frameRate\" can't be null: gaps are counted in frames.") },
-        _ => throw new FormatException($"\"{name}\" isn't a rule. The rules are name, source, maxCharactersPerSecond, maxLineLength, maxLines, minSeconds, maxSeconds, minGapFrames, cutSeconds, cutFrames and frameRate."),
+        _ => throw new FormatException($"\"{name}\" isn't a rule. The rules are name, source, maxCharactersPerSecond, maxLineLength, maxLines, minSeconds, maxSeconds, minGapFrames, closeGapSeconds, cutSeconds, cutFrames and frameRate."),
     };
 
     private static string? Words(string name, JsonElement value) => value.ValueKind switch

@@ -156,6 +156,14 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
       assert.deepEqual(await reopened({ cutFrames: '12' }), ['0.5', 'seconds', 'starting rules']);
       assert.deepEqual(await reopened({ cutFrames: '10' }), ['10', 'frames', 'starting rules, changed']);
       assert.deepEqual(await reopened({ name: 'Old', cutFrames: '12', loaded: { name: 'Old', cutFrames: '12' } }), ['12', 'frames', 'Old']);
+      // A rule that came after what is kept has its starting value, and that isn't a change.
+      await page.evaluate(() => {
+        const { closeGapSeconds, ...old } = JSON.parse(localStorage.getItem('subproof.limits'));
+        delete old.loaded.closeGapSeconds;
+        localStorage.setItem('subproof.limits', JSON.stringify(old));
+      });
+      await page.reload();
+      assert.deepEqual([await page.inputValue('#closeGapSeconds'), await page.textContent('#rules-name')], ['0.5', 'Old']);
       await page.click('summary');
       await page.getByRole('button', { name: 'Back to the starting rules' }).click();
       await page.locator('#rules-name', { hasText: /^starting rules$/ }).waitFor();
@@ -335,7 +343,7 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
       const [srtFile] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
       assert.equal(srtFile.suggestedFilename(), 'example.fixed.srt');
       const corrected = await readFile(await srtFile.path(), 'utf8');
-      assert.match(corrected, /^1\n00:00:01,200 --> 00:00:03,600\nThe ferry leaves at six\.\n\n2\n00:00:04,000 --> 00:00:06,320\nThen we have\ntwenty minutes\.\n\n3\n00:00:07,200 --> 00:00:09,520\n/);
+      assert.match(corrected, /^1\n00:00:01,200 --> 00:00:03,400\nThe ferry leaves at six\.\n\n2\n00:00:04,000 --> 00:00:06,320\nThen we have\ntwenty minutes\.\n\n3\n00:00:07,200 --> 00:00:09,520\n/);
       assert.match(corrected, /\n9\n00:00:33,360 --> 00:00:35,960\n<i>That's not the wind\.<\/i>\n/);
 
       // Another file doesn't take changes away that aren't downloaded, without asking.
@@ -446,6 +454,14 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
       assert.equal((await readFile(await (await Promise.all([page.waitForEvent('download'), page.click('#download')]))[0].path(), 'utf8')), '1\n00:00:01,000 --> 00:00:04,000\nYes.\n');
       await page.click('#remove-video');
 
+      // A gap that is neither 2 frames nor half a second is closed, 200 ms being 5 at the rules' 25 a second.
+      await pick('gap.srt', Buffer.from('1\n00:00:01,000 --> 00:00:03,000\nYes.\n\n2\n00:00:03,200 --> 00:00:05,000\nNo.\n'));
+      await line.filter({ hasText: 'gap.srt' }).waitFor();
+      await problems.filter({ hasText: /^5 frames \(0\.2 s\) to subtitle 2: close the gap to 2 frames, or make it at least 0\.5 s$/ }).waitFor();
+      await page.getByRole('button', { name: 'Fix: end at 00:00:03.120' }).click();
+      await summary.filter({ hasText: 'No problems found' }).waitFor();
+      page.once('dialog', d => d.accept());
+
       // Beside a cut without crossing it: the first goes on to the gap before it, the second starts on it.
       await page.setInputFiles('#video-file', film);
       await pick('beside.srt', Buffer.from('1\n00:00:04,000 --> 00:00:06,200\nYes.\n\n2\n00:00:06,520 --> 00:00:08,000\nNo.\n'));
@@ -498,7 +514,7 @@ const srt = text => Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n`);
       assert.equal(await page.textContent('#edit-note'), "Downloaded as UTF-8, since Windows-1252 doesn't have ♪");
 
       // WebVTT: read as the browser itself reads it, placed as it says, and written back with its header and comments.
-      const vtt = 'WEBVTT made up\nKind: x\n\nSTYLE\n::cue { color: lime }\n\nintro\n00:01.000 --> 00:03.000 line:0 position:20%,line-left size:50% align:left\n<v Bo>Tom &amp; <i>Åsa</i> &lt; <c.loud>5</c>\n\nNOTE a\ncomment\n\n00:03.500 --> 00:05.000 line:70% align:wrong\n<ruby>One<rt>1</rt></ruby> 1&nbsp;<x>\n00:05.200 --> 00:06.500\nRight after\n\nlost\n\n00:07,000 --> 00:08,000\nComma\n\n00:00:09.000 --> 00:00:09.300\nShort <00:09.100>one\n';
+      const vtt = 'WEBVTT made up\nKind: x\n\nSTYLE\n::cue { color: lime }\n\nintro\n00:01.000 --> 00:03.000 line:0 position:20%,line-left size:50% align:left\n<v Bo>Tom &amp; <i>Åsa</i> &lt; <c.loud>5</c>\n\nNOTE a\ncomment\n\n00:03.500 --> 00:04.700 line:70% align:wrong\n<ruby>One<rt>1</rt></ruby> 1&nbsp;<x>\n00:05.200 --> 00:06.500\nRight after\n\nlost\n\n00:07,000 --> 00:08,000\nComma\n\n00:00:09.000 --> 00:00:09.300\nShort <00:09.100>one\n';
       const native = await page.evaluate(async text => {
         const v = document.createElement('video'), t = document.createElement('track');
         t.src = URL.createObjectURL(new Blob([text], { type: 'text/vtt' }));

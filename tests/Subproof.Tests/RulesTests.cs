@@ -27,7 +27,7 @@ public class RulesTests
     [Fact]
     public void What_is_written_reads_back_the_same()
     {
-        var rules = new Rules { Name = "Påhittad \"kund\"", Source = "https://example.com/?a=1&b=2", MaxCharactersPerSecond = 12.5, MaxLines = null, MinGapFrames = 0, FrameRate = 23.976 };
+        var rules = new Rules { Name = "Påhittad \"kund\"", Source = "https://example.com/?a=1&b=2", MaxCharactersPerSecond = 12.5, MaxLines = null, MinGapFrames = 0, CloseGapSeconds = 0.3, FrameRate = 23.976 };
         Assert.Equal(rules, Rules.Parse(rules.ToJson()));
         Assert.Contains("Påhittad", rules.ToJson(), StringComparison.Ordinal);
         Assert.Equal(new Rules(), Rules.Parse(new Rules().ToJson()));

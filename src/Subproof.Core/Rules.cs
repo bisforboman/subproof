@@ -31,6 +31,12 @@ public sealed partial record Rules
     public int? MinGapFrames { get; init; } = 2;
 
     /// <summary>
+    /// The gap between two subtitles, in seconds, below which it is to be closed to <see cref="MinGapFrames"/>. Exactly
+    /// this long is allowed.
+    /// </summary>
+    public double? CloseGapSeconds { get; init; } = 0.5;
+
+    /// <summary>
     /// How near a cut, in seconds, a subtitle may not start or end, unless it starts on the cut or ends the gap before
     /// it. Exactly this near is allowed.
     /// </summary>

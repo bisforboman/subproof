@@ -30,6 +30,12 @@ public enum ProblemKind
     /// <summary>Another starts too soon after it. Value: the gap in frames.</summary>
     GapTooSmall,
 
+    /// <summary>
+    /// Another starts soon after it, but not as soon as it should: the gap is to be closed, or longer. Value: the gap in
+    /// seconds.
+    /// </summary>
+    GapToClose,
+
     /// <summary>It ends just after a cut. Value: how many seconds after.</summary>
     HangsOverCut,
 

@@ -56,6 +56,20 @@ public class FixesTests
     }
 
     [Fact]
+    public void A_gap_in_between_is_closed()
+    {
+        Assert.Equal(At(1000, 2920), Fix([], At(1000, 2700), At(3000, 5000)));
+        Assert.Null(Fix([], At(1000, 7900), At(8300, 9500)));   // would be too long
+    }
+
+    [Fact]
+    public void One_too_short_goes_on_to_the_next_one_close_by()
+    {
+        Assert.Equal(At(1000, 1920), Fix([], At(1000, 1400), At(2000, 4000)));
+        Assert.Equal(At(1000, 1834), Fix([], At(1000, 1400), At(2400, 4000)));
+    }
+
+    [Fact]
     public void One_on_screen_after_the_end_ends_with_it()
     {
         IEnumerable<Subtitle?> Fixed(params Subtitle[] subtitles) => Checks.Run(subtitles, Starting, end: 10.0104).Select(p => Fixes.For(subtitles, Starting, [], p, 10.0104));
@@ -76,8 +90,8 @@ public class FixesTests
     [Fact]
     public void One_without_room_to_stay_longer_has_no_fix()
     {
-        Assert.Equal(At(1000, 1834), Fix([], At(1000, 1500), At(1914, 4000)));
-        Assert.Null(Fix([], At(1000, 1500), At(1900, 4000)));
+        Assert.Equal(At(1000, 1834), Fix([], At(1000, 1400), At(1914, 4000)));
+        Assert.Null(Fix([], At(1000, 1400), At(1900, 4000)));
     }
 
     [Fact]

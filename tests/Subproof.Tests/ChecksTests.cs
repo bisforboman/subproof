@@ -129,6 +129,40 @@ public class ChecksTests
     public void Other_rules_are_followed() =>
         Assert.Equal([ProblemKind.TooFast], Checks.Run([At(0, 2000, Letters(34))], Starting with { MaxCharactersPerSecond = 13 }).Select(p => p.Kind));
 
+    // Two frames are 80 ms, and under half a frame more is rounding.
+    [Theory]
+    [InlineData(2080, true)]
+    [InlineData(2099, true)]
+    [InlineData(2101, false)]
+    [InlineData(2498, false)]
+    [InlineData(2499, true)]
+    [InlineData(2500, true)]
+    public void A_gap_is_two_frames_or_half_a_second(int next, bool passes)
+    {
+        Problem[] expected = passes ? [] : [new Problem(ProblemKind.GapToClose, 0, (next - 2000) / 1000.0, 0.5, 1)];
+        Assert.Equal(expected, Checks.Run([At(0, 2000), At(next, 4000)], Starting));
+        Assert.Empty(Checks.Run([At(0, 2000), At(next, 4000)], Starting with { CloseGapSeconds = null }));
+    }
+
+    // Never 3 to 11 frames at 24 a second, as the guide says it.
+    [Theory]
+    [InlineData(2, true)]
+    [InlineData(3, false)]
+    [InlineData(11, false)]
+    [InlineData(12, true)]
+    public void Gaps_at_24_frames_a_second(int frames, bool passes) =>
+        Assert.Equal(passes, Checks.Run([At(0, 2000), At((int)Math.Round(2000 + (frames * 1000 / 24.0)), 4000)], Starting with { FrameRate = 24 }).Count == 0);
+
+    // The cut is what is wrong where one of them is to go to it.
+    [Fact]
+    public void A_gap_with_a_cut_in_it_is_said_once()
+    {
+        Assert.Equal([ProblemKind.EndsBeforeCut], Checks.Run([At(0, 1800), At(2000, 4000)], Starting, [2]).Select(p => p.Kind));
+        Assert.Equal([ProblemKind.StartsAfterCut], Checks.Run([At(0, 1920), At(2200, 4000)], Starting, [2]).Select(p => p.Kind));
+        Assert.Equal([ProblemKind.EndsBeforeCut, ProblemKind.StartsAfterCut], Checks.Run([At(0, 1800), At(2120, 4000)], Starting, [2]).Select(p => p.Kind));
+        Assert.Equal([ProblemKind.GapToClose], Checks.Run([At(0, 1800), At(2000, 4000)], Starting with { CutSeconds = null }, [2]).Select(p => p.Kind));
+    }
+
     // A frame at 25 a second is 40 ms; the cut is at 2 s.
     [Theory]
     [InlineData(1000, 2000)]
@@ -235,7 +269,7 @@ public class ChecksTests
     [Fact]
     public void What_is_turned_off_is_not_checked_but_impossible_times_are()
     {
-        var off = new Rules { MaxCharactersPerSecond = null, MaxLineLength = null, MaxLines = null, MinSeconds = null, MaxSeconds = null, MinGapFrames = null, CutSeconds = null };
+        var off = new Rules { MaxCharactersPerSecond = null, MaxLineLength = null, MaxLines = null, MinSeconds = null, MaxSeconds = null, MinGapFrames = null, CloseGapSeconds = null, CutSeconds = null };
         Assert.Empty(Checks.Run([At(0, 100, Letters(50) + "\nb\nc"), At(100, 9000)], off, [0.12]));
         Assert.Equal([ProblemKind.Overlap, ProblemKind.EndsBeforeItStarts], Checks.Run([At(0, 200), At(100, 300), At(500, 400)], off).Select(p => p.Kind));
     }

@@ -13,6 +13,7 @@ drop the file on the page. [An example](rules-example.json). Where the starting 
 | `minSeconds` | Shortest time on screen | 5/6 |
 | `maxSeconds` | Longest time on screen | 7 |
 | `minGapFrames` | Frames between two subtitles | 2 |
+| `closeGapSeconds` | A gap between two subtitles shorter than this, in seconds, is closed to `minGapFrames` | 0.5 |
 | `cutSeconds` | How near a cut a subtitle may start or end, in seconds, unless it starts on the cut or ends `minGapFrames` or less before it | 0.5 |
 | `cutFrames` | The same in frames, for a guide that counts in them: instead of `cutSeconds`, not with it | |
 | `frameRate` | The video's frames per second, for counting gaps and cuts. The video's own is used instead where it is known: from an MP4 or MOV at once, from others once their cuts are found | 25 |

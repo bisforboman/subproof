@@ -29,7 +29,7 @@ EBU STL, image-based or burned-in subtitles; subtitle tracks inside a video file
 | Reading speed | 17 characters per second | Extend it if there is room |
 | Line length and count | 42 characters, 2 lines | Break the line again |
 | Time on screen | 5/6 s to 7 s | Extend when too short |
-| Overlap and gap | 2 frames between subtitles | End the first one earlier |
+| Overlap and gap | 2 frames between subtitles, or half a second and more | End the first one earlier, or later to close the gap |
 | Beside a cut | Half a second | End the gap before the cut, or start on it |
 | End of programme | Nothing after the last frame | End with the picture |
 

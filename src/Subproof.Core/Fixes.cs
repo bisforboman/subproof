@@ -24,7 +24,7 @@ public static partial class Fixes
         {
             ProblemKind.HangsOverCut or ProblemKind.EndsBeforeCut => now with { End = Down(problem.Cut!.Value - gap) },
             ProblemKind.StartsBeforeCut or ProblemKind.StartsAfterCut => now with { Start = TimeSpan.FromMilliseconds(Math.Round(problem.Cut!.Value * 1000)) },
-            ProblemKind.Overlap or ProblemKind.GapTooSmall => now with { End = Down(subtitles[problem.Next!.Value].Start.TotalSeconds - gap) },
+            ProblemKind.Overlap or ProblemKind.GapTooSmall or ProblemKind.GapToClose => now with { End = Down(subtitles[problem.Next!.Value].Start.TotalSeconds - gap) },
             ProblemKind.AfterTheEnd => now with { End = Down(problem.Limit) },
             ProblemKind.TooShort => now with { End = Up(now.Start.TotalSeconds + problem.Limit) },
             ProblemKind.TooFast => now with { End = Up(now.Start.TotalSeconds + (Checks.LineLengths(now.Text).Sum() / problem.Limit)) },
@@ -36,11 +36,15 @@ public static partial class Fixes
         if (IsRight(after))
             return after;
 
-        // One that has to stay longer, and would then end just before a cut, can go on to the gap before it.
+        // One that has to stay longer, and would then end just before a cut or the next subtitle, can go on to the gap
+        // before it.
         if (problem.Kind is not (ProblemKind.TooShort or ProblemKind.TooFast))
             return null;
-        double next = cuts.Where(c => Down(c - gap) > after.End).DefaultIfEmpty(double.PositiveInfinity).Min();
-        return next - after.End.TotalSeconds < rules.CutLimit && after with { End = Down(next - gap) } is var longer && IsRight(longer) ? longer : null;
+        return new[] { (At: cuts, Limit: rules.CutLimit), (At: subtitles.Select(s => s.Start.TotalSeconds), Limit: rules.CloseGapSeconds) }
+            .Select(to => (Next: to.At.Where(at => Down(at - gap) > after.End).DefaultIfEmpty(double.PositiveInfinity).Min(), to.Limit))
+            .Where(to => to.Next - after.End.TotalSeconds < to.Limit)
+            .Select(to => after with { End = Down(to.Next - gap) })
+            .FirstOrDefault(IsRight);
 
         bool IsRight(Subtitle one) => one.End > one.Start && IsSafe(subtitles, rules, cuts, end, problem, one);
     }
@@ -67,12 +71,12 @@ public static partial class Fixes
         return fixedOnes;
     }
 
-    // Checks the subtitle's surroundings as they are and as they would be. Only what is within the gap of it can have a
+    // Checks the subtitle's surroundings as they are and as they would be. Only what is within the gaps' limits of it can have a
     // problem with it, or with one that has; and only a cut within its own limit.
     private static bool IsSafe(IReadOnlyList<Subtitle> subtitles, Rules rules, IReadOnlyList<double> cuts, double? end, Problem problem, Subtitle after)
     {
         var now = subtitles[problem.Index];
-        var margin = TimeSpan.FromSeconds((2 * rules.Gap) + 0.01);
+        var margin = TimeSpan.FromSeconds(Math.Max(2 * rules.Gap, rules.CloseGapSeconds ?? 0) + 0.01);
         var from = (now.Start < after.Start ? now.Start : after.Start) - margin;
         var to = (now.End > after.End ? now.End : after.End) + margin;
         int[] near = [.. Enumerable.Range(0, subtitles.Count).Where(i => i == problem.Index || (subtitles[i].End >= from && subtitles[i].Start <= to))];

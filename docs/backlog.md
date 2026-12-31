@@ -4,10 +4,6 @@ Next is in priority order. A finished item moves to `docs/backlog-done.md`.
 
 ## Next
 
-- Gaps that are neither 2 frames nor half a second
-  - Why: Netflix has gaps of 3 to 11 frames at 24 a second closed to 2 (docs/limits.md); only shorter ones are found
-  - Status: Next
-
 - Find the cuts faster, and from a version of the finder that can't change under this page
   - Why: 45 minutes takes about 20 min at 640x360 and hours at 1920x1080, on one worker; shotdetector-web's own page
     splits a video across several. And its live worker's messages are its internals: page-check finds out when they
