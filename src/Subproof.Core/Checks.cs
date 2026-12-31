@@ -15,9 +15,9 @@ public static partial class Checks
 
     /// <summary>
     /// Every problem, by the subtitles' order in the list. The list needn't be in order of time, nor the cuts: each the
-    /// time, in seconds, of the first frame after it.
+    /// time, in seconds, of the first frame after it. <paramref name="end"/> is when the video ends, in seconds, if known.
     /// </summary>
-    public static IReadOnlyList<Problem> Run(IReadOnlyList<Subtitle> subtitles, Rules rules, IReadOnlyList<double>? cuts = null)
+    public static IReadOnlyList<Problem> Run(IReadOnlyList<Subtitle> subtitles, Rules rules, IReadOnlyList<double>? cuts = null, double? end = null)
     {
         ArgumentNullException.ThrowIfNull(subtitles);
         ArgumentNullException.ThrowIfNull(rules);
@@ -26,7 +26,12 @@ public static partial class Checks
 
         var problems = new List<Problem>();
         for (int i = 0; i < subtitles.Count; i++)
+        {
             CheckOne(subtitles[i], i, rules, problems);
+            if (end is double last && subtitles[i].End.TotalSeconds - Rounding > last + Epsilon)
+                problems.Add(new Problem(ProblemKind.AfterTheEnd, i, subtitles[i].End.TotalSeconds, last));
+        }
+
         if (rules.CutFrames is int near && cuts is not null)
             CheckCuts(subtitles, cuts, near, rules.FrameRate, problems);
         CheckNeighbours(subtitles, rules, problems);

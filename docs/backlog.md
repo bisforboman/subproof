@@ -4,10 +4,6 @@ Next is in priority order. A finished item moves to `docs/backlog-done.md`.
 
 ## Next
 
-- Subtitles after the video's end
-  - Why: with the video added, its length is known
-  - Status: Next
-
 - Find a subtitle that starts just after a cut, or ends just before one
   - Why: only subtitles that cross a cut are checked, so one 3 frames after it passes (seen 2026-12-27). The plan's
     "beside a cut" can be read as both. Netflix: within half a second, start on the cut and end 2 frames before it

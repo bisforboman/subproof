@@ -8,8 +8,11 @@ namespace Subproof;
 /// </summary>
 public static partial class Fixes
 {
-    /// <summary>The problem's subtitle (<see cref="Problem.Index"/>) as it would be after the fix, or null if there is none.</summary>
-    public static Subtitle? For(IReadOnlyList<Subtitle> subtitles, Rules rules, IReadOnlyList<double> cuts, Problem problem)
+    /// <summary>
+    /// The problem's subtitle (<see cref="Problem.Index"/>) as it would be after the fix, or null if there is none. The cuts and
+    /// the end are the ones it was found with.
+    /// </summary>
+    public static Subtitle? For(IReadOnlyList<Subtitle> subtitles, Rules rules, IReadOnlyList<double> cuts, Problem problem, double? end = null)
     {
         ArgumentNullException.ThrowIfNull(subtitles);
         ArgumentNullException.ThrowIfNull(rules);
@@ -22,16 +25,17 @@ public static partial class Fixes
             ProblemKind.HangsOverCut => now with { End = Down(problem.Cut!.Value - gap) },
             ProblemKind.StartsBeforeCut => now with { Start = TimeSpan.FromMilliseconds(Math.Round(problem.Cut!.Value * 1000)) },
             ProblemKind.Overlap or ProblemKind.GapTooSmall => now with { End = Down(subtitles[problem.Next!.Value].Start.TotalSeconds - gap) },
+            ProblemKind.AfterTheEnd => now with { End = Down(problem.Limit) },
             ProblemKind.TooShort => now with { End = Up(now.Start.TotalSeconds + problem.Limit) },
             ProblemKind.TooFast => now with { End = Up(now.Start.TotalSeconds + (Checks.LineLengths(now.Text).Sum() / problem.Limit)) },
             ProblemKind.LineTooLong or ProblemKind.TooManyLines => Wrap(now.Text, rules) is string text ? now with { Text = text } : null,
             _ => null,
         };
-        return after is not null && after.End > after.Start && IsSafe(subtitles, rules, cuts, problem, after) ? after : null;
+        return after is not null && after.End > after.Start && IsSafe(subtitles, rules, cuts, end, problem, after) ? after : null;
     }
 
     /// <summary>The subtitles with every problem fixed that has a fix.</summary>
-    public static IReadOnlyList<Subtitle> All(IReadOnlyList<Subtitle> subtitles, Rules rules, IReadOnlyList<double> cuts)
+    public static IReadOnlyList<Subtitle> All(IReadOnlyList<Subtitle> subtitles, Rules rules, IReadOnlyList<double> cuts, double? end = null)
     {
         ArgumentNullException.ThrowIfNull(subtitles);
         Subtitle[] fixedOnes = [.. subtitles];
@@ -40,9 +44,9 @@ public static partial class Fixes
         for (bool any = true; any;)
         {
             any = false;
-            foreach (var problem in Checks.Run(fixedOnes, rules, cuts))
+            foreach (var problem in Checks.Run(fixedOnes, rules, cuts, end))
             {
-                if (For(fixedOnes, rules, cuts, problem) is not Subtitle after)
+                if (For(fixedOnes, rules, cuts, problem, end) is not Subtitle after)
                     continue;
                 fixedOnes[problem.Index] = after;
                 any = true;
@@ -54,7 +58,7 @@ public static partial class Fixes
 
     // Checks the subtitle's surroundings as they are and as they would be. Only what is within the gap of it can have a
     // problem with it, or with one that has.
-    private static bool IsSafe(IReadOnlyList<Subtitle> subtitles, Rules rules, IReadOnlyList<double> cuts, Problem problem, Subtitle after)
+    private static bool IsSafe(IReadOnlyList<Subtitle> subtitles, Rules rules, IReadOnlyList<double> cuts, double? end, Problem problem, Subtitle after)
     {
         var now = subtitles[problem.Index];
         var margin = TimeSpan.FromSeconds((2 * (rules.MinGapFrames ?? 0) / rules.FrameRate) + 0.01);
@@ -64,7 +68,7 @@ public static partial class Fixes
         double[] nearCuts = [.. cuts.Where(c => c >= from.TotalSeconds && c <= to.TotalSeconds).Distinct()];
 
         Dictionary<(ProblemKind Kind, int Index, int? Next, double? Cut), double> Problems(Subtitle one) =>
-            Checks.Run([.. near.Select(i => i == problem.Index ? one : subtitles[i])], rules, nearCuts)
+            Checks.Run([.. near.Select(i => i == problem.Index ? one : subtitles[i])], rules, nearCuts, end)
                 .ToDictionary(p => (p.Kind, near[p.Index], p.Next is int n ? near[n] : (int?)null, p.Cut), p => Math.Abs(p.Value - p.Limit));
 
         var before = Problems(now);

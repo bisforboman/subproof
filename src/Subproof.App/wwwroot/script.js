@@ -24,7 +24,7 @@ function marked(text, subtitle, problems) {
   const circle = (from, to) => { for (let i = from; i < to; i++) wrong[i] ||= 'word'; };
   const words = [...letters.join('').matchAll(/\S+/g)].map(m => [[...letters.join('').slice(0, m.index)].length, [...m[0]].length]);
   if (words.length && of('startsBeforeCut')) circle(words[0][0], words[0][0] + words[0][1]);
-  if (words.length && ['overlap', 'gapTooSmall', 'tooShort', 'hangsOverCut', 'tooLong'].some(of)) circle(words.at(-1)[0], words.at(-1)[0] + words.at(-1)[1]);
+  if (words.length && ['overlap', 'gapTooSmall', 'tooShort', 'hangsOverCut', 'tooLong', 'afterTheEnd'].some(of)) circle(words.at(-1)[0], words.at(-1)[0] + words.at(-1)[1]);
 
   const parts = [];
   for (let i = 0, from = 0; i <= letters.length; i++) {

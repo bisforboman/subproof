@@ -11,10 +11,10 @@ public static partial class Api
 {
     /// <summary>
     /// Reads and checks a subtitle file's text under the rules (a rules file's text, which must be a valid one) and against
-    /// the cuts, in seconds. Answers <see cref="CheckResponse"/> as JSON; times are in seconds.
+    /// the cuts and the video's end, in seconds; the end is below 0 when it isn't known. Answers <see cref="CheckResponse"/> as JSON; times are in seconds.
     /// </summary>
     [JSExport]
-    public static string Check(string text, string rules, [JSMarshalAs<JSType.Array<JSType.Number>>] double[] cuts)
+    public static string Check(string text, string rules, [JSMarshalAs<JSType.Array<JSType.Number>>] double[] cuts, double end)
     {
         var subtitles = SubtitleFile.Parse(text);
         var unreadable = SubtitleFile.Unreadable(text);
@@ -24,8 +24,9 @@ public static partial class Api
             return Json(new CheckResponse($"Line {unreadable[0].Line}: expected times such as {times}.", times, [], [], [], []));
 
         var parsed = Rules.Parse(rules);
-        Problem[] problems = [.. SubtitleFile.MissingBlankLines(text).Concat(SubtitleFile.OddTimes(text)).Concat(Checks.Run(subtitles, parsed, cuts)).OrderBy(p => p.Index)];
-        return Json(new CheckResponse(null, times, [.. subtitles.Zip(SubtitleFile.Settings(text), (s, settings) => Response(s) with { Settings = vtt ? settings : null })], problems, [.. problems.Select(p => (p.Kind is ProblemKind.OddTimes or ProblemKind.NoBlankLine ? subtitles[p.Index] : Fixes.For(subtitles, parsed, cuts, p)) is Subtitle s ? Response(s) : null)], unreadable));
+        double? last = end < 0 ? null : end;
+        Problem[] problems = [.. SubtitleFile.MissingBlankLines(text).Concat(SubtitleFile.OddTimes(text)).Concat(Checks.Run(subtitles, parsed, cuts, last)).OrderBy(p => p.Index)];
+        return Json(new CheckResponse(null, times, [.. subtitles.Zip(SubtitleFile.Settings(text), (s, settings) => Response(s) with { Settings = vtt ? settings : null })], problems, [.. problems.Select(p => (p.Kind is ProblemKind.OddTimes or ProblemKind.NoBlankLine ? subtitles[p.Index] : Fixes.For(subtitles, parsed, cuts, p, last)) is Subtitle s ? Response(s) : null)], unreadable));
     }
 
     /// <summary>The file's text with one subtitle changed; times are in seconds.</summary>
@@ -77,8 +78,8 @@ public static partial class Api
 
     /// <summary>The file's text with every problem fixed that has a fix.</summary>
     [JSExport]
-    public static string FixAll(string text, string rules, [JSMarshalAs<JSType.Array<JSType.Number>>] double[] cuts) =>
-        SubtitleFile.Update(SubtitleFile.AddBlankLines(SubtitleFile.WriteOddTimes(text)), Fixes.All(SubtitleFile.Parse(text), Rules.Parse(rules), cuts));
+    public static string FixAll(string text, string rules, [JSMarshalAs<JSType.Array<JSType.Number>>] double[] cuts, double end) =>
+        SubtitleFile.Update(SubtitleFile.AddBlankLines(SubtitleFile.WriteOddTimes(text)), Fixes.All(SubtitleFile.Parse(text), Rules.Parse(rules), cuts, end < 0 ? null : end));
 
     /// <summary>Reads a rules file's text. Answers <see cref="RulesResponse"/> as JSON.</summary>
     [JSExport]

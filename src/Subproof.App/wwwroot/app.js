@@ -4,7 +4,7 @@ import { example } from './example.js';
 import { decode, encode } from './encoding.js';
 import { player, withoutTags } from './player.js';
 import { findCuts, parseCuts, writeCuts } from './cuts.js';
-import { frameRate } from './mp4.js';
+import { picture } from './mp4.js';
 import { script } from './script.js';
 import { readSound } from './sound.js';
 import { stills } from './stills.js';
@@ -36,6 +36,7 @@ const KINDS = {
   overlap: ['Overlaps', p => `Overlaps subtitle ${p.next + 1} by ${over(p.value, 3)} s`],
   gapTooSmall: ['Small gaps', p => `Too close to subtitle ${p.next + 1}: ${count(under(p.value, 1), 'frame')} between, at least ${p.limit}`],
   hangsOverCut: ['Over a cut', p => `Hangs over a cut by ${count(Math.round(p.value), 'frame')}`],
+  afterTheEnd: ['After the end', (p, fix, s) => s.start >= p.limit ? `Not shown: the video ends before it, at ${clock(p.limit)}` : `Still on screen when the video ends, ${over(p.value - p.limit, 3)} s too long`],
   startsBeforeCut: ['Before a cut', p => `Starts ${count(Math.round(p.value), 'frame')} before a cut`],
 };
 
@@ -59,15 +60,15 @@ const video = player({
       early = false;
       line.draw();
     } else {
-      film = null;
-      if (rate) check();   // from now on by the rules' rate
-      rate = null;
+      film = rate = pictureEnd = null;
       pictures.close();
     }
     $('video-name').textContent = name ?? '';
     $('video-error').textContent = problem ?? '';
-    if (result) show();
-    else arrange();
+    if (result) {
+      show();
+      check();   // to its end, or no longer to it
+    } else arrange();
     if (name && !plain() && selected !== null) showSubtitle(selected);
   },
 });
@@ -97,11 +98,19 @@ let wrong = new Map();   // the places with a problem, and the first one's name
 let cuts = [];      // seconds
 let early = false;  // whether they were loaded before a video that plays: they are for the one that comes
 let rate = null;    // the video's frames a second, from its tables or from the search for its cuts; undefined while they are read
+let pictureEnd = null; // when the video's picture ends, in seconds, if its tables say
 let peaks = null;   // the waveform (sound.js)
 let finding = null; // the search for the cuts going on
 let sound = null;   // the reading of the sound: an AbortController
 let film = null;    // the video's file
+let fresh = false;  // whether nothing is gone to yet in the file opened: its first problem is, by whichever check finds one
 let turn = 0;      // the newest check: an older one that finishes later is dropped
+
+// When the video ends, in seconds, or -1. The browser's length is the sound's where that is longer than the picture.
+function ending() {
+  const length = video.name() ? $('video').duration : NaN;
+  return Number.isFinite(length) && length > 0 ? Math.min(length, pictureEnd ?? length) : -1;
+}
 
 const frame = () => 1 / (rate || Number($('frameRate').value) || 25);   // seconds
 
@@ -141,7 +150,7 @@ async function check() {
     const rules = await readRules();
     if (mine !== turn) return;
     if (!rules) return fail('Not checked: the rules need a correction.');
-    answer = JSON.parse((await api).Check(file.text, inForce(rules), cuts));
+    answer = JSON.parse((await api).Check(file.text, inForce(rules), cuts, ending()));
   } catch {
     if (mine === turn) fail('The check failed. Reload the page to try again.');
     return;
@@ -155,6 +164,7 @@ async function check() {
   video.subtitles(result.subtitles);
   if (only && !all().some(({ p }) => kindOf(p) === only)) only = null;
   show();
+  if (fresh && !plain() && selected === null && $('video').paused) step(1);
 }
 
 // The video's own frame rate, once known, rather than the one in the rules.
@@ -257,7 +267,7 @@ function problemItem({ p, fix }) {
 
 // What is wrong, in full, and in a word or two with its number for the styles that show it on the picture.
 function problem(p, fix) {
-  const e = element('strong', KINDS[kindOf(p)][1](p, fix)), kind = kindOf(p);
+  const e = element('strong', KINDS[kindOf(p)][1](p, fix, result.subtitles[p.index])), kind = kindOf(p);
   const number = { tooFast: () => over(p.value, 1), tooShort: () => `${under(p.value, 2)} s`, tooLong: () => `${over(p.value, 1)} s`, lineTooLong: () => p.value, tooManyLines: () => p.value }[kind]?.();
   e.dataset.short = ({ lineTooLong: 'Long line', gapTooSmall: 'Small gap' }[kind] ?? KINDS[kind][0]) + (number === undefined ? '' : ` ${number}`);
   return e;
@@ -357,7 +367,10 @@ function pickSubtitle(place) {
   if (place !== selected) keepWords();
   selected = place;
   unread = null;
-  if (place !== null) spot = place;
+  if (place !== null) {
+    spot = place;
+    fresh = false;
+  }
   for (const li of $('problems').children) li.classList.toggle('shown', place !== null && Number(li.dataset.place) === place);
   if (style() === 'proof') list.select(place, true);
   showPlace();
@@ -423,7 +436,7 @@ $('fix-all').onclick = async () => {
   await editing;
   if (!result) return;
   const before = all().length;
-  await change(async (net, text) => net.FixAll(text, inForce(await readRules()), cuts));
+  await change(async (net, text) => net.FixAll(text, inForce(await readRules()), cuts, ending()));
   if (!result) return;
   const left = all().length;
   say(`${count(before - left, 'problem')} fixed.${left ? ` ${left} left for you to decide.` : ''}`);
@@ -463,8 +476,8 @@ async function replaceFile(next) {
   say('');
   pickSubtitle(null);
   spot = -1;
+  fresh = true;
   await check();
-  if (!plain() && result && selected === null) step(1);
 }
 
 // The styles other than the plain one: the subtitle at the moment shown is the one edited, on the picture, and the
@@ -497,6 +510,7 @@ function showPlace() {
 function step(by) {
   const at = spots();
   if (!at.length) return;
+  fresh = false;
   $('video').pause();
   const to = by > 0 ? at.find(a => a > spot) ?? at[0] : at.findLast(a => a < spot) ?? at.at(-1);
   if (Number.isInteger(to)) {
@@ -626,7 +640,7 @@ function leaveVideo() {
   sound?.abort();
   finding = sound = film = peaks = null;
   $('sound-note').textContent = '';
-  rate = null;
+  rate = pictureEnd = null;
   if (!early) setCuts([]);
 }
 
@@ -641,9 +655,10 @@ function openVideo(picked) {
 }
 
 async function measure(picked) {
-  const read = await frameRate(picked).catch(() => null);
-  if (picked !== film || rate !== undefined) return;   // another video, or the search for the cuts was first
-  rate = read;
+  const read = await picture(picked).catch(() => ({ rate: null, end: null }));
+  if (picked !== film) return;   // another video
+  pictureEnd = read.end;
+  if (rate === undefined) rate = read.rate;   // the search for the cuts may have been first
   line.draw();
   await check();
 }
